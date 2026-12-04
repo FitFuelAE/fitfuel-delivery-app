@@ -859,6 +859,7 @@ async function loadReturnList(){
   }catch(e){ list.innerHTML='<div class="empty">'+esc(e.message)+'</div>'; }
 }
 function rcard(o){
+  if(o.unavailable) return `<div class="ocard"><div class="onum">${esc(o.name)}</div><div class="owho">⚠️ Order needs reconciliation</div><div class="onote">Shopify has not returned this order. Check older-order access or whether it was deleted. No delivery or return has been assumed.</div><div class="hint">Shopify ID: ${esc(o.id.split("/").pop())}</div></div>`;
   return `
   <div class="ocard" id="rcard-${esc(o.id)}">
     <div class="otop"><div class="onum">${esc(o.name)}</div><span class="pill off">${esc(RETURN_LABEL[o.returnReason]||o.returnReason||"returned")}</span></div>
@@ -1163,6 +1164,7 @@ async function loadOrderList(){
 }
 
 function ocard(o){
+  if(o.unavailable) return `<div class="ocard"><div class="onum">${esc(o.name)}</div><div class="owho">⚠️ Order needs reconciliation</div><div class="onote">Shopify has not returned this order. Check older-order access or whether it was deleted. No delivery or return has been assumed.</div><div class="hint">Shopify ID: ${esc(o.id.split("/").pop())}</div></div>`;
   const mapsHref=o.address?"https://maps.google.com/?q="+encodeURIComponent(o.address):"";
   return `
   <div class="ocard" id="ocard-${esc(o.id)}">
