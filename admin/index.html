@@ -903,6 +903,24 @@ async function printLabel(id){
   finally{ if(btn){ btn.disabled=false; btn.textContent="🖨 Label"; } }
 }
 
+// Already-dispatched own-driver order → give it to a courier instead: books the
+// shipment and attaches the AWB so it's tracked. No Shopify change, no customer message.
+async function handoverCarrier(id,code){
+  const o=OORDERS[id]||{};
+  if(!confirm(`Book ${o.name||"this order"} with ${carrierName(code)}?\n\nIt is removed from ${o.assignedTo&&!isCarrierAssignee(o.assignedTo)?o.assignedTo+"'s":"the driver"} list and tracked by ${carrierName(code)} from now on. The customer is not messaged now; they get "delivered" when ${carrierName(code)} delivers.`)) return;
+  const btn=document.getElementById(`oh-${id}-${code}`);
+  if(btn){ if(btn.disabled) return; btn.disabled=true; btn.textContent="Booking…"; }
+  try{
+    const r=await api("/admin/carrier-book",{method:"POST",body:JSON.stringify({orderGid:id,handover:code})});
+    toast(`🚛 Booked with ${carrierName(code)} — AWB ${r.awb}`);
+    loadOrderList();
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent=`🚛 Hand to ${carrierName(code)}`; }
+    toast(e.message);
+  }
+}
+window.handoverCarrier=handoverCarrier;
+
 window.loadFulfillList=loadFulfillList; window.fulfilOrder=fulfilOrder; window.notifyShipped=notifyShipped;
 window.bookCarrier=bookCarrier; window.printLabel=printLabel;
 
@@ -1242,7 +1260,9 @@ function ocard(o){
   <div class="ocard" id="ocard-${esc(o.id)}">
     <div class="otop"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><div class="onum">${esc(o.name)}</div>${o.assignedTo?`<span class="pill on">${esc(assigneeLabel(o.assignedTo))}</span>`:`<span class="pill off">unallocated</span>`}</div><div class="ototal">${esc(o.total)}</div></div>
     <div class="owho">${esc(o.customerName)}</div>
-    ${o.carrier?`<div class="hint" style="margin-top:8px">🚛 ${esc(carrierName(o.carrier))} · AWB ${awbLink(o.awb)}${o.carrierStatus?` · ${esc(o.carrierStatus)}`:""} — updates automatically as the courier reports</div>`:""}
+    ${o.carrier?`<div class="hint" style="margin-top:8px">🚛 ${esc(carrierName(o.carrier))} · AWB ${awbLink(o.awb)}${o.carrierStatus?` · ${esc(o.carrierStatus)}`:""} — updates automatically as the courier reports</div>
+      ${rightAtLeast("fulfilment")?`<div class="oactions" style="margin-top:8px"><button class="btn ghost" id="fl-${esc(o.id)}" onclick="printLabel('${esc(o.id)}')">🖨 Label</button></div>`:""}`
+      :(rightAtLeast("fulfilment") && CARRIERS.some(c=>c.active) ? `<div class="oactions" style="margin-top:8px">${CARRIERS.filter(c=>c.active).map(c=>`<button class="btn ghost" id="oh-${esc(o.id)}-${esc(c.code)}" onclick="handoverCarrier('${esc(o.id)}','${esc(c.code)}')">🚛 Hand to ${esc(c.name)}</button>`).join("")}</div>` : "")}
     ${o.address?`<a class="orow" href="${esc(mapsHref)}" target="_blank">📍 ${esc(o.address)}</a>`:""}
     ${o.phone?`<a class="orow" href="tel:${esc(o.phone)}">📞 ${esc(o.phone)}</a>`:""}
     ${verExtras(o)}
