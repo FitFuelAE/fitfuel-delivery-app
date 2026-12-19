@@ -148,6 +148,7 @@
 <div id="root"></div>
 <div id="toast" class="toast"></div>
 
+<script src="./route-planner.js"></script>
 <script>
 const API = "https://febchdwrgrwlfwisnnzi.supabase.co/functions/v1/api";
 const APP_VERSION = "2026-11-05.1";
@@ -270,6 +271,8 @@ function renderLogin(){
 function renderApp(){
   const TABS = [
     ...(hasCap("allocate")      ? [{id:"allocate",    label:"1 · Allocate"}]    : []),
+    ...(IS_WH_APP && (ME_MASTER || rightAtLeast("allocate")) && typeof loadRoutePlanner==="function"
+      ? [{id:"route",label:"Route planner"}] : []),
     ...(hasCap("fulfilment")    ? [{id:"fulfillment", label:"2 · Fulfillment"}] : []),
     ...(hasCap("deliveries")    ? [{id:"orders",      label:"Orders"}]          : []),
     ...(hasCap("returns")       ? [{id:"returns",     label:"Returns"}]         : []),
@@ -310,6 +313,7 @@ function renderApp(){
   else if(TAB==="returns") loadReturns();
   else if(TAB==="orders") loadOrders();
   else if(TAB==="allocate") loadAllocate();
+  else if(TAB==="route") loadRoutePlanner(document.getElementById("panel"),api,esc);
   else if(TAB==="drivers") loadDrivers();
   else if(TAB==="people") loadPeople();
   else if(TAB==="cash") loadCash();

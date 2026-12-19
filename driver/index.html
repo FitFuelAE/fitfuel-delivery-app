@@ -197,6 +197,8 @@ async function loadList(){
   const list=document.getElementById("list");
   try{
     const {orders}=await api("/orders?scope=deliver");
+    // Preserve the existing order for all deliveries without a pilot stop.
+    if(orders.some(o=>o.routeStop)) orders.sort((a,b)=>(a.routeStop||Infinity)-(b.routeStop||Infinity));
     ORDERS=Object.fromEntries(orders.map(o=>[o.id,o]));
     if(!orders.length){ list.outerHTML='<div class="empty" id="list">🎉 No deliveries assigned to you right now.<br><br><button class="btn ghost" style="max-width:200px;margin:0 auto" onclick="loadList()">Refresh</button></div>'; return; }
     list.outerHTML = '<div id="list">' + orders.map(card).join("") + '<button class="btn ghost" onclick="loadList()">Refresh</button></div>';
@@ -218,6 +220,8 @@ function card(o){
   const mapsHref = o.address ? "https://maps.google.com/?q="+encodeURIComponent(o.address) : "";
   return `
   <div class="card" id="card-${esc(o.id)}">
+    ${o.routeStop ? `<div style="color:#166534;font-weight:700;margin-bottom:8px">Stop ${esc(o.routeStop)}
+      ${o.routePin ? ` · <a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination=${encodeURIComponent(o.routePin.lat+","+o.routePin.lng)}">Navigate</a>` : ""}</div>` : ""}
     <div class="top"><div class="num">${esc(o.name)}</div><div class="total">${esc(o.total)}</div></div>
     <div class="who">${esc(o.customerName)}</div>
     ${o.address? `<a class="row" href="${esc(mapsHref)}" target="_blank">📍 ${esc(o.address)}</a>`:""}
