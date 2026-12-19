@@ -180,7 +180,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       if(closed)return;
       if(r.status===401){logout();return}
       if(!r.ok)throw Error();
-      const {points,order,depot,previewOnly}=await r.json();
+      const {points,order,depot,previewOnly,morning,fixes,from,to}=await r.json();
       if(!previewOnly||points.length!==order.length||!points.length||closed)throw Error();
       const maps=await loadStreets();
       if(closed)return;
@@ -188,9 +188,15 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       const stops=points.map(xy);
       const traces=[stops,stops.map((_,j)=>stops[order.indexOf(j+1)])].map(stops=>({
         stops,legs:[[xy(depot),...stops,xy(depot)]]}));
+      if(morning?.length){
+        try{traces[1].legs=morning.map(decodeRoad);traces[1].road=true}catch{}
+      }
       const details=order.map((n,i)=>({order:[i,n-1]}));
-      box.innerHTML='<div class="road-shell"><div class="road-key"><span><i></i>Actual order</span><span><i></i>Morning plan</span><span><b>W</b> Ajman</span></div>'+
-        '<p>Lines connect confirmation pins in visit order. They don’t show the roads driven. The estimates use the morning delivery pins.</p>'+
+      box.innerHTML='<div class="road-shell"><div class="road-key"><span><i></i><strong class="actualLabel">Confirmation order</strong></span><span><i></i>Morning plan</span><span><b>W</b> Ajman</span></div>'+
+        '<small>'+(traces[1].road?'Orange shows the original 10 AM forecast for all planned stops.':'Orange connects matched stops in plan order. Road forecast unavailable.')+' Numbers refer to matched deliveries only.</small>'+
+        '<div class="row"><button type="button" class="load-kml">Load Falcon KML</button><input type="file" accept=".kml" hidden><button type="button" class="remove-kml" hidden>Clear file</button></div>'+
+        '<small>Falcon → A-75699 → Playback → '+date(b.dataset.day)+' → Download KML. Choose delivery hours only. The file stays in this browser.</small>'+
+        '<p role="status" class="fixInfo"></p><p role="alert" class="warn"></p>'+
         '<div class="view-modes"><button data-layer="both">Both</button><button data-layer="0">Actual</button><button data-layer="1">Plan</button><button class="fit">Fit</button><button class="close">Close</button></div>'+
         '<slot name="trial-street"></slot><p class="selection" aria-live="polite"></p></div>';
       canvas.slot='trial-street';canvas.style.cssText='width:100%;height:clamp(360px,60vh,630px);margin:10px 0;border-radius:12px;overflow:hidden';
@@ -203,6 +209,34 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         box.querySelector('.selection').textContent='Actual stop '+(index+1)+' · Planned stop '+order[index];
       }
       view=streetView(maps,canvas,traces,details,['#2554bb','#bd460b'],i=>{index=i;update()},true);
+      const q=s=>box.querySelector(s),file=q('input'),clear=q('.remove-kml');
+      function applyTrack(track,local){
+        clear.hidden=!local;
+        q('.actualLabel').textContent=track?'Falcon GPS':'Confirmation order';
+        q('.fixInfo').textContent=track?track.note:'Blue connects delivery confirmations only. Load a GPS track to see the vehicle path.';
+        q('.warn').textContent='';
+        view.replaceActual(track?track.segments.map(seg=>seg.map(xy)):null);
+        mode='both';update();
+      }
+      const automatic=fixes?.length?falconTrack([fixes],from,to,points,false):null;
+      applyTrack(automatic,false);
+      clear.onclick=()=>applyTrack(automatic,false);
+      q('.load-kml').onclick=()=>file.click();
+      file.onchange=async()=>{
+        const f=file.files[0];file.value='';
+        if(!f)return;
+        try{
+          if(!clear.hidden)applyTrack(automatic,false);
+          if(!/\.kml$/i.test(f.name)||f.size>12000000)throw Error('Select a KML file under 12 MB.');
+          const xml=await f.text();
+          if(closed)return;
+          const input=readFalconKml(xml,f.name);
+          const track=falconTrack(input,from,to,points,true);
+          if(!track)throw Error('No reliable track near this day’s delivery pins. Check the file, date and vehicle.');
+          if(track.unverified&&!confirm('This KML has no per-point times. Confirm it covers A-75699 delivery hours on '+date(b.dataset.day)+' only.'))return;
+          applyTrack(track,true);
+        }catch(e){q('.warn').textContent=e.message||'Could not read KML.'}
+      };
       for(const el of buttons)el.onclick=()=>{mode=el.dataset.layer;update()};
       box.querySelector('.fit').onclick=view.fit;
       box.querySelector('.close').onclick=releaseTrialMap;
@@ -589,7 +623,21 @@ function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
     gestureHandling:'greedy',keyboardShortcuts:true,rotateControl:false,tilt:0});
   const lines=paths.map((path,i)=>new maps.Polyline({path,map,strokeColor:colors[i],strokeWeight:i?4:7,
     strokeOpacity:trial?0.55:0.9,clickable:false,zIndex:i+1}));
-  const fit=()=>map.fitBounds(bounds,48);
+  let currentBounds=bounds;
+  const fit=()=>map.fitBounds(currentBounds,48);
+  let actualLines=[];
+  function replaceActual(parts){
+    actualLines.forEach(line=>line.setMap(null));actualLines=[];
+    currentBounds=new maps.LatLngBounds().union(bounds);
+    if(parts){
+      for(const segment of parts){
+        const path=segment.map(geo);
+        for(const pos of path)currentBounds.extend(pos);
+        actualLines.push(new maps.Polyline({path,map,strokeColor:colors[0],strokeWeight:5,strokeOpacity:.87,clickable:false,zIndex:1}));
+      }
+    }
+    fit();
+  }
   let layers=[0,1],selected=0;
   function position(i){
     const k=layers[0];
@@ -647,10 +695,83 @@ function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
     onRemove(){this.badges?.forEach(el=>{el.leader?.remove();el.remove()});this.badges=null}
   }
   const badges=new Badges();badges.setMap(map);fit();
-  return {fit,update(mode,index){
+  return {fit,replaceActual,update(mode,index){
     selected=index;layers=mode==='both'?[0,1]:[Number(mode)];
-    lines.forEach((line,k)=>line.setVisible(layers.includes(k)));
+    lines.forEach((line,k)=>line.setVisible(layers.includes(k)&&(k!==0||!actualLines.length)));
+    actualLines.forEach(line=>line.setVisible(layers.includes(0)));
     badges.refresh();if(badges.badges)badges.draw();
   },locate(i){map.panTo(position(i));if(map.getZoom()<14)map.setZoom(14)},
-    dispose(){badges.setMap(null);lines.forEach(line=>line.setMap(null));maps.event.clearInstanceListeners(map)}};
+    dispose(){badges.setMap(null);[...lines,...actualLines].forEach(line=>line.setMap(null));maps.event.clearInstanceListeners(map)}};
+}
+
+// Parse numeric geography only. No HTML, styling or linked resources from the KML
+// are inserted in the admin document. The source file never leaves this browser.
+function readFalconKml(xml,name){
+  if(/<!DOCTYPE|<!ENTITY|<([\w.-]+:)?NetworkLink\b/i.test(xml))throw Error('Use a standalone playback KML without external links.');
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  const all=(e,key)=>Array.from(e.getElementsByTagNameNS('*',key));
+  if(doc.documentElement.localName!=='kml'||all(doc,'parsererror').length)throw Error('Invalid KML file.');
+  const titles=[name,...all(doc,'name').slice(0,20).map(n=>n.textContent)];
+  const vehicles=titles.flatMap(t=>[...t.matchAll(/\b([A-Z]{1,2})[- ](\d{5})\b/gi)]).map(m=>m[1].toUpperCase()+'-'+m[2]);
+  if(vehicles.some(x=>x!=='A-75699'))throw Error('Choose a playback file for A-75699 only.');
+  const tracks=[];
+  for(const el of all(doc,'Track')){
+    const times=all(el,'when').map(n=>Date.parse(n.textContent.trim()));
+    const coords=all(el,'coord');
+    if(coords.length!==times.length||!times.every(Number.isFinite))throw Error('Invalid GPS timestamps.');
+    tracks.push(coords.map((n,i)=>{
+      const [lng,lat]=n.textContent.trim().split(/\s+/).map(Number);
+      return [times[i],lat,lng];
+    }));
+  }
+  if(tracks.length)return tracks;
+  const lines=all(doc,'LineString').flatMap(el=>all(el,'coordinates').map(n=>
+    n.textContent.trim().split(/\s+/).map(s=>{const [lng,lat]=s.split(',').map(Number);return [null,lat,lng]})));
+  if(lines.length)return lines;
+  const points=[];
+  for(const place of all(doc,'Placemark')){
+    const point=all(place,'Point')[0],time=all(place,'when')[0];
+    if(!point||!time)continue;
+    const [lng,lat]=(all(point,'coordinates')[0]?.textContent||'').trim().split(',').map(Number);
+    points.push([Date.parse(time.textContent),lat,lng]);
+  }
+  if(points.length>=2)return [points.sort((a,b)=>a[0]-b[0])];
+  throw Error('No recorded path. Choose Download KML in Playback, not the current position.');
+}
+
+function falconTrack(groups,from,to,pins,local){
+  if(!Number.isFinite(from)||!Number.isFinite(to)||from>=to||groups.length>2500)return null;
+  const km=(a,b)=>Math.hypot((a.lat-b.lat)*111.2,(a.lng-b.lng)*100.7);
+  let count=0,gaps=0,kmSeen=0,unverified=false;
+  const segments=[],near=new Set();
+  for(const rows of groups){
+    let last=null,line=[];
+    const flush=()=>{if(line.length>1)segments.push(line);last=null;line=[]};
+    for(const [t,lat,lng] of rows){
+      if(++count>80000)return null;
+      if((t!==null&&(!Number.isFinite(t)||t<from||t>to))||
+         !(lat>=24.6&&lat<=25.65&&lng>=54.8&&lng<=55.95)){flush();continue}
+      if(t===null)unverified=true;
+      const p={lat,lng,t};
+      if(last){
+        const d=km(last,p),dt=(p.t-last.t)/1000;
+        if(d<.003&&dt>=0&&dt<2)continue;
+        if(d>1.5||(t!==null&&(dt<=0||dt>180||d>dt*.055+.08))){
+          flush();gaps++;
+        }else kmSeen+=d;
+      }
+      last=p;line.push(p);
+    }
+    flush();
+  }
+  if(!segments.length||segments.length>1000||kmSeen<.1)return null;
+  let n=0;
+  for(const seg of segments)for(const point of seg){
+    n++;pins.forEach((pin,i)=>{if(km(pin,point)<.55)near.add(i)});
+  }
+  if(near.size<Math.min(2,pins.length))return null;
+  const note=(local?'KML':'Two-minute samples')+' · '+n+' plotted fixes · '+kmSeen.toFixed(1)+' km along plotted segments · near '+near.size+' of '+pins.length+' matched pins. '+
+    (unverified?'File times unverified. ':'')+(gaps?gaps+' gaps omitted. ':'')+
+    'GPS lines join recorded positions. They can miss turns. The trial totals still use traffic estimates.';
+  return {segments,note,unverified};
 }
