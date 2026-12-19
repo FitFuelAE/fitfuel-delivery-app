@@ -31,6 +31,47 @@ details{margin:15px 0}summary{font-weight:650;cursor:pointer}li{margin:6px 0}
 @media(max-width:650px){section,article,.card{padding:15px}.stats{grid-template-columns:1fr 1fr}.metrics>div{padding:12px}.metrics strong{font-size:18px}
 td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12px;padding:6px}.row{gap:7px}nav button{font-size:13px;padding:9px 10px}.result b{font-size:17px}#refresh{width:100%}}
 .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.controls label{margin:0}.controls button{margin-left:auto}#top h1{font-size:30px}.stats>div{padding:12px}h3{margin-top:16px}.map-note{font-size:13px}
+.road-shell{--blue:#2554bb;--orange:#bd460b;margin-top:20px;container-type:inline-size;scroll-margin-top:80px}
+.road-shell h3{margin:0}.road-shell button{padding:7px 10px;font-size:13px}
+.road-key,.road-tools,.road-caption,.road-lookup,.view-modes,.zoom-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.road-tools,.road-caption,.road-lookup{justify-content:space-between}
+.road-key{font-size:13px;gap:6px 14px;margin:10px 0 14px}
+.road-key i{display:inline-block;width:18px;margin:0 6px 3px 0;border-top:4px solid var(--blue)}
+.road-key span+span i{border-color:var(--orange)}
+.road-key b{background:#183c33;color:white;display:inline-block;padding:0 4px;border-radius:4px}
+.road-tools{margin-bottom:10px}
+.view-modes,.zoom-tools{gap:4px}.zoom-tools button{min-width:34px}
+.road-panes{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.road-panes[data-mode=split]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.road-stage{overflow:hidden;border:1px solid #dbe3e5;border-radius:13px}
+.road-title{padding:9px;font-size:13px;font-weight:650;text-align:center;background:#f7f9fa}
+.road-surface{position:relative;height:clamp(340px,58vh,510px);touch-action:none;cursor:grab;overflow:hidden;user-select:none;background-color:#f1f5f5;background-image:radial-gradient(#c7d6d7 .9px,transparent 1px);background-size:17px 17px}
+.road-surface:active{cursor:grabbing}
+.road-drawing,.road-drawing svg{position:absolute;inset:0;width:100%;height:100%}
+.road-drawing svg{pointer-events:none}
+.road-surface .pin,.warehouse{display:flex;align-items:center;justify-content:center;position:absolute;transform:translate(-50%,-50%);padding:0;border:2px solid white;box-shadow:0 1px 4px #11252d55;border-radius:16px;overflow:hidden;font:bold 12px/1 system-ui;letter-spacing:-.25px;color:#fff}
+.road-surface .pin[aria-pressed=true],.road-surface .pin:focus-visible,.road-surface .pin:hover{outline:2px solid #15332e;outline-offset:1px;z-index:2}
+.pin span{display:grid;place-items:center;width:23px;height:23px}
+.layer0{background:var(--blue)}.layer1{background:var(--orange)}
+.warehouse{border-radius:7px;background:#163f32;width:29px;height:29px}
+.road-area{position:absolute;transform:translate(-50%,-50%);font-size:11px;letter-spacing:1px;font-weight:700;color:#536971;text-transform:uppercase;pointer-events:none;text-shadow:0 0 3px white,0 0 5px white}
+.north,.distance{position:absolute;font-weight:bold;font-size:11px;text-align:center;color:#405766;background:#ffffffdc;pointer-events:none}
+.north{right:8px;top:8px;padding:3px 5px;border-radius:6px}
+.distance{bottom:8px;left:9px;white-space:nowrap;border-bottom:2px solid #405766}
+.road-caption{padding:6px 0}.road-caption span{font:500 14px/20px Arial,sans-serif;color:#5e5e5e}
+.road-info{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;background:#f4f6f8;padding:14px;border-radius:12px}
+.road-info strong{grid-column:1/-1;font-size:14px}
+.road-info div{display:grid;font-size:14px;color:var(--blue)}.road-info div+div{color:var(--orange)}
+.road-lookup{margin:12px 0 6px}.road-lookup select{max-width:100%;padding:7px 8px}
+.road-dialog{width:min(1280px,97vw);max-width:97vw;max-height:96dvh;padding:20px;border:0;border-radius:16px;color:inherit}
+.road-dialog::backdrop{background:#061d27a8}
+.road-dialog .road-shell{margin-top:0}.road-dialog .road-surface{height:clamp(330px,62vh,820px)}
+@container(max-width:530px){.road-panes[data-mode=split]{grid-template-columns:minmax(0,1fr)}
+.road-panes[data-mode=split] .road-surface{height:320px}
+.road-tools{justify-content:center}.road-shell button:not(.pin){padding:8px 7px;font-size:12px}
+.road-caption small{font-size:11px}.road-info div{font-size:13px}
+.road-lookup select{width:100%}.road-dialog{padding:12px}}
+
 </style><div id="daily">
 <div id="top"><div class="row"><h1>Aravind’s route</h1><span class="pill">Preview only</span></div>
 <p id="stamp"></p></div>
@@ -39,13 +80,18 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 <button class="primary" id="refresh">Load preview</button></div>
 <div id="feedback" role="status"></div>
 <div id="intro" class="card"><h2>Compare assigned stops</h2>
-<p>Load the preview after allocation. Compare Aravind’s estimated usual sequence with Google’s optimized route from Ajman. The warehouse view includes overdue orders. Orders placed at or after 10:00 are due the following day.</p>
+<p>Load the preview after allocation. Compare Aravind’s estimated usual sequence with Google’s optimized route from Ajman. Select a numbered stop on the map to see both ETAs. The warehouse view includes overdue orders. Orders placed at or after 10:00 are due the following day.</p>
 <p>Dispatched orders are compared separately for today. The replay uses the most recent eligible delivery day.</p>
 <small>Each refresh sends coordinates and routing details to Google for up to 14 requests. No customer names, addresses or order references go to Google. Nothing is sent to the driver.</small></div>
 <div id="view"></div>
 <footer>UAE time · Round trips from Ajman warehouse. Dispatched stops assume a fresh departure from the warehouse. No live vehicle tracking, automatic refresh or changes to dispatch.</footer>
 </div>`;
-  let active=null;
+  let active=null, releaseMap;
+  function cleanMap(){releaseMap?.();releaseMap=null}
+  const lifecycle=new MutationObserver(()=>{
+    if(!host.isConnected){cleanMap();lifecycle.disconnect()}
+  });
+  lifecycle.observe(document.getElementById('root'),{childList:true});
   const fmt=(d,showTime=true)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dubai',day:'numeric',month:'short',year:'numeric',...(showTime?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{})}).format(new Date(d));
   const date=d=>fmt(d+'T00:00:00+04:00',false);
   const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
@@ -56,6 +102,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
   const sources={shared:'Shared pin',shopify_estimate:'Estimated pin',missing:'Missing pin'};
   
   function reset(){
+    cleanMap();
     active=null;
     $('view').replaceChildren();
     $('stamp').textContent='A-75699 · Ajman · '+fmt(Date.now(),false)+' UAE';
@@ -119,6 +166,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     $('groups').firstElementChild?.click();
   }
   function show(g,idx){
+    cleanMap();
     const replay=g.group==='replay';
     const base=replay?'Recorded':g.basis==='queue_id_order'?'App queue':'Usual estimate';
     const expl=replay?'Actual delivery confirmation order from '+date(g.replay)+', replayed in forecast traffic.':g.basis==='queue_id_order'?'Too little nearby history. The baseline uses the app’s ID order, which may differ from Aravind’s route.':'The usual order is estimated from earlier deliveries near these stops.';
@@ -142,9 +190,235 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       (usable.length<g.plans.length?'<p class="warn">Some forecasts failed. Showing complete pairs only.</p>':'')+
       '<div class="result"><b>Optimized · '+(p.savedMinutes===0?'same return':diff(p.savedMinutes,'faster','slower','min'))+' · '+(p.savedKm===0?'same distance':diff(p.savedKm,'shorter','longer','km'))+'</b><small>Last delivery arrival '+(delta===0?'unchanged':diff(delta,'later','earlier','min'))+'.</small></div><div class="metrics">'+cards+'</div>'+
       (late?.delay>0?'<div class="notice">Largest delay · '+esc(active.labels.find(r=>r.code===late.s)?.ref||late.s)+' moves '+late.delay+' min later. Check any promised delivery windows.</div>':'')+
+      '<div id="route-map"></div>'+
       '<h3>Stop sequence from Ajman · '+esc(p.departure)+'</h3><table><thead><tr><th>Visit</th><th>'+base+'</th><th>Arrival</th><th>Optimized</th><th>Arrival</th></tr></thead><tbody>'+
       y.sequence.map((s,i)=>'<tr><td>'+(i+1)+'</td><td>'+label(x.sequence[i])+'</td><td>'+esc(x.eta[i])+'</td><td>'+label(s)+'</td><td>'+esc(y.eta[i])+'</td></tr>').join('')+
       '</tbody></table><p><small>'+esc(active.serviceMinutesPerStop)+' minutes per handoff added after routing. Codes without order references apply only to this comparison.</small></p><div class="brand" translate="no">Google Maps</div></article>';
+    try{releaseMap=routeFigure($('route-map'),base,p,active.labels,esc)}
+    catch{$('route-map').innerHTML='<p class="notice">Road paths unavailable. The stop sequences and forecasts are below.</p>'}
     [...$('route').querySelectorAll('.pick')].forEach((b,i)=>b.onclick=()=>show(g,i));
   }
 }
+
+// Encoded Google Routes leg geometry is held in memory for the active
+// preview. Draw only these paths. Never look up addresses or fetch tiles.
+function decodeRoad(line) {
+  if(typeof line!=='string'||!line.length||line.length>120000)throw Error('Missing geometry');
+  let i=0,lat=0,lng=0;
+  function delta(){
+    let value=0,shift=0,b;
+    do{
+      if(i>=line.length||shift>25)throw Error('Incomplete path');
+      b=line.charCodeAt(i++)-63;
+      if(b<0||b>63)throw Error('Bad path');
+      value+=(b&31)*2**shift;shift+=5;
+    }while(b>=32);
+    return (value&1)?-(value+1)/2:value/2;
+  }
+  const points=[];
+  while(i<line.length){
+    lat+=delta();lng+=delta();
+    if(lat<2300000||lat>2700000||lng<5300000||lng>5800000)throw Error('Outside region');
+    // Local, north-up equirectangular projection near Dubai. Kilometres.
+    points.push([(lng/1e5-55)*111.32*Math.cos(25.25*Math.PI/180),(26-lat/1e5)*111.32]);
+  }
+  return points;
+}
+
+function routeFigure(slot,base,plan,labels,esc) {
+  const ways=[plan.baseline,plan.optimized], names=[base,'Optimized'];
+  const palette=['#2554bb','#bd460b'];
+  const traces=ways.map(q=>{
+    if(q.roads?.length!==q.sequence.length+1 || q.sequence.length>25)throw Error('No trace');
+    const legs=q.roads.map(decodeRoad);
+    return {legs,stops:legs.slice(0,-1).map(leg=>leg[leg.length-1])};
+  });
+  const ids=ways[0].sequence;
+  if(!ids.length||ids.length!==ways[1].sequence.length||ids.some(id=>!ways[1].sequence.includes(id)))throw Error('Mismatched routes');
+  const details=ids.map((id,i)=>{
+    const label=labels.find(l=>l.code===id);
+    return {id,ref:label?.ref||id,zone:label?.zone||'',estimate:label?.source==='shopify_estimate',
+      order:[i,ways[1].sequence.indexOf(id)]};
+  });
+  const depot=traces[0].legs[0][0];
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const t of traces)for(const leg of t.legs)for(const [x,y] of leg){
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+  let mode=slot.clientWidth<565?'both':'split',zoom=1,offset=[0,0],focus=0;
+  const center=[(left+right)/2,(top+bottom)/2];
+  const shell=document.createElement('div');shell.className='road-shell';
+  shell.innerHTML=`<div class="row"><h3>Route map · ${esc(plan.departure)}</h3><button class="enlarge" type="button">Expand</button></div>
+    <div class="road-key"><span><i></i>${esc(base)}</span><span><i></i>Optimized</span><span><b>W</b> Ajman warehouse</span></div>
+    <div class="road-tools"><div class="view-modes" role="group" aria-label="Route view">
+      <button data-view="split">Split</button><button data-view="both">Both</button>
+      <button data-view="0">${esc(base)}</button><button data-view="1">Optimized</button>
+    </div><div class="zoom-tools"><button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button><button aria-label="Fit both routes">Fit</button></div></div>
+    <div class="road-panes"></div>
+    <div class="road-caption"><span translate="no">Google Maps</span><small>North up · Road paths only · Drag to pan</small></div>
+    <div class="road-info" aria-live="polite"></div>
+    <label class="road-lookup">Find a delivery <select aria-label="Find a delivery"></select></label>
+    <small>Numbers show visit order. Select a stop to compare its position and ETA. Lines show the forecast paths, not a GPS track.</small>`;
+  slot.append(shell);
+  const get=q=>shell.querySelector(q);
+  const panes=get('.road-panes'),more=get('.enlarge'),lookup=get('select');
+  const modes=[...shell.querySelectorAll('[data-view]')];
+  const [minus,plus,fit]=shell.querySelectorAll('.zoom-tools button');
+  const dialog=document.createElement('dialog');
+  dialog.className='road-dialog';dialog.setAttribute('aria-label','Route comparison');
+  slot.append(dialog);
+  more.onclick=()=>{
+    if(dialog.open){dialog.close();return;}
+    dialog.append(shell);more.textContent='Close';dialog.showModal();more.focus();draw();
+  };
+  dialog.onclose=()=>{slot.prepend(shell);more.textContent='Expand';more.focus();draw()};
+  for(const [i,d] of details.entries())lookup.add(new Option(d.ref+(d.zone?' · '+d.zone:'')+'  ('+(d.order[0]+1)+' → '+(d.order[1]+1)+')',String(i)));
+  function info(){
+    const d=details[focus];
+    lookup.value=String(focus);
+    get('.road-info').innerHTML=`<strong>${esc(d.ref)}${d.zone?' · '+esc(d.zone):''}${d.estimate?' · Estimated pin':''}</strong>`
+      +d.order.map((j,k)=>`<div><span>${esc(names[k])}</span><b>Stop ${j+1} · ${esc(ways[k].eta[j])}</b></div>`).join('');
+  }
+  const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+  function select(i,centerOnStop=false){
+    focus=i;info();
+    if(centerOnStop){
+      const k=mode==='1'?1:0;
+      const pt=traces[k].stops[details[i].order[k]];
+      offset=pt.map((v,j)=>center[j]-v);
+      zoom=Math.max(zoom,2);
+    }
+    draw();
+  }
+  lookup.onchange=()=>select(Number(lookup.value),true);
+  function reset(){zoom=1;offset=[0,0];draw()}
+  minus.onclick=()=>{zoom=Math.max(1,zoom/1.6);if(zoom===1)reset();else draw()};
+  plus.onclick=()=>{zoom=Math.min(64,zoom*1.6);draw()};
+  fit.onclick=reset;
+  for(const b of modes)b.onclick=()=>{mode=b.dataset.view;layout()};
+  let scale=1;
+  function layout(){
+    for(const b of modes)b.setAttribute('aria-pressed',String(mode===b.dataset.view));
+    const views=mode==='split'?[[0],[1]]:mode==='both'?[[0,1]]:[[Number(mode)]];
+    panes.dataset.mode=mode;
+    panes.replaceChildren();
+    for(const layers of views){
+      const pane=document.createElement('div');
+      pane.className='road-stage';
+      pane.innerHTML=`<div class="road-title">${layers.map(k=>esc(names[k])+' · '+esc(ways[k].km)+' km').join(' / ')}</div><div class="road-surface" role="group" aria-label="${layers.map(k=>esc(names[k])).join(' and ')}"><div class="road-drawing"></div></div>`;
+      pane.layers=layers;
+      const surface=pane.querySelector('.road-surface');
+      let drag=null;
+      surface.addEventListener('pointerdown',e=>{
+        if(e.target.closest('button')||e.button!==0)return;
+        surface.setPointerCapture(e.pointerId);
+        drag={x:e.clientX,y:e.clientY,from:offset.slice(),id:e.pointerId};
+      });
+      surface.onpointermove=e=>{
+        if(!drag||drag.id!==e.pointerId)return;
+        offset=[drag.from[0]+(e.clientX-drag.x)/scale,drag.from[1]+(e.clientY-drag.y)/scale];
+        draw();
+      };
+      surface.onlostpointercapture=()=>{drag=null};
+      surface.onclick=e=>{
+        const b=e.target.closest('[data-stop]');
+        if(!b)return;
+        const index=Number(b.dataset.stop);select(index);
+        surface.querySelector('[data-stop="'+index+'"]')?.focus({preventScroll:true});
+      };
+      panes.append(pane);
+    }
+    draw();
+  }
+
+  // Reserve one badge for every delivery, even at identical entrances. When
+  // two badges would collide, keep the true road endpoint and add a leader.
+  function place(used,x,y,w,h,half){
+    let best=null,score=Infinity;
+    for(let ring=0;ring<32;ring++){
+      const count=ring?ring*8:1;
+      for(let i=0;i<count;i++){
+        const angle=i*Math.PI*2/count;
+        const u=clamp(x+ring*10*Math.cos(angle),half+5,w-half-5);
+        const v=clamp(y+ring*10*Math.sin(angle),18,h-20);
+        const dist=(u-x)**2+(v-y)**2;
+        if(dist>=score||used.some(p=>Math.abs(u-p[0])<p[2]+half+4 && Math.abs(v-p[1])<31))continue;
+        best=[u,v,half];score=dist;
+      }
+      if(best)break;
+    }
+    best=best||[x,y,half];used.push(best);return best;
+  }
+  function draw(){
+    if(!shell.isConnected)return;
+    minus.disabled=zoom<=1;plus.disabled=zoom>=64;
+    for(const pane of panes.children){
+      const surface=pane.querySelector('.road-surface'),layers=pane.layers;
+      const w=surface.clientWidth,h=surface.clientHeight;
+      if(w<110||h<110)continue;
+      const pad=layers.length===2?46:30;
+      scale=Math.min((w-pad*2)/Math.max(.35,right-left),(h-104)/Math.max(.35,bottom-top))*zoom;
+      offset=[clamp(offset[0],(left-right)/2-35/scale,(right-left)/2+35/scale),
+              clamp(offset[1],(top-bottom)/2-35/scale,(bottom-top)/2+35/scale)];
+      const xy=([x,y])=>[w/2+(x-center[0]+offset[0])*scale,h/2+(y-center[1]+offset[1])*scale];
+      const num=v=>v.toFixed(1);
+      let strokes='',arrows='',leaders='',buttons='';
+      for(const k of layers){
+        const color=palette[k];
+        const dashed=layers.length===2 && k===1;
+        for(const leg of traces[k].legs){
+          const points=leg.map(xy);
+          const d=points.map(([x,y])=>num(x)+','+num(y)).join(' ');
+          if(!d)continue;
+          const width=layers.length===2 && !k?6:3.5;
+          if(!dashed)strokes+=`<polyline points="${d}" stroke="white" stroke-width="${width+2.8}"/>`;
+          strokes+=`<polyline points="${d}" stroke="${color}" stroke-width="${width}" ${dashed?'stroke-dasharray="8 7"':''}/>`;
+          // Place direction arrows away from intersections at the ends of legs.
+          let len=0;
+          const lens=points.map(([x,y],i)=>{if(i)len+=Math.hypot(x-points[i-1][0],y-points[i-1][1]);return len});
+          if(len<62)continue;
+          const t=len*(dashed ? .63 : .44),j=lens.findIndex(l=>l>=t);
+          const [a,b]=points[j-1],[x,y]=points[j],f=(t-lens[j-1])/(lens[j]-lens[j-1]);
+          arrows+=`<path d="M-5 -4L5 0L-5 4Z" fill="${color}" stroke="white" stroke-width="1.1" transform="translate(${num(a+f*(x-a))} ${num(b+f*(y-b))}) rotate(${Math.atan2(y-b,x-a)*180/Math.PI})"/>`;
+        }
+      }
+      const used=[[w-20,19,20],[45,h-13,45]];
+      const [wx,wy]=xy(depot);
+      if(wx>=0&&wy>=0&&wx<=w&&wy<=h){
+        used.push([wx,wy,15]);
+        buttons+=`<span class="warehouse" title="Ajman warehouse · start and return" style="left:${num(wx)}px;top:${num(wy)}px">W</span>`;
+      }
+      // Label the warehouse and one visible stop per emirate using only
+      // the order's own zone. Delivery numbers always take priority.
+      const zones=new Map();
+      if(wx>=0&&wy>=0&&wx<=w&&wy<=h)zones.set('Ajman',[wx,wy]);
+      for(const [i,d] of details.entries()){
+        const k=layers[0];
+        const [x,y]=xy(traces[k].stops[d.order[k]]);
+        if(x<0||x>w||y<0||y>h)continue;
+        if(d.zone && !zones.has(d.zone))zones.set(d.zone,[x,y]);
+        const [u,v]=place(used,x,y,w,h,layers.length===2?25:14);
+        if(Math.hypot(x-u,y-v)>4)leaders+=`<line x1="${num(x)}" y1="${num(y)}" x2="${num(u)}" y2="${num(v)}" stroke="#344854" stroke-width="1.2"/><circle cx="${num(x)}" cy="${num(y)}" r="3" fill="#344854" stroke="white"/>`;
+        const caption=d.ref+' · '+layers.map(j=>names[j]+' stop '+(d.order[j]+1)+' at '+ways[j].eta[d.order[j]]).join(' · ');
+        buttons+=`<button type="button" class="pin" data-stop="${i}" aria-label="${esc(caption)}" title="${esc(caption)}" aria-pressed="${i===focus}" style="left:${num(u)}px;top:${num(v)}px">${layers.map(j=>'<span class="layer'+j+'">'+(d.order[j]+1)+'</span>').join('')}</button>`;
+      }
+      for(const [zone,[x,y]] of zones){
+        const half=zone.length*4+4;
+        const pos=[[0,-34],[0,34],[half+29,0],[-half-29,0],[0,-54],[0,54]]
+          .map(([dx,dy])=>[x+dx,y+dy]).find(([u,v])=>u>half+3&&u<w-half-3&&v>10&&v<h-10&&
+            used.every(([a,b,r])=>Math.abs(u-a)>r+half+3||Math.abs(v-b)>25));
+        if(!pos)continue;
+        used.push([...pos,half]);
+        buttons+='<span class="road-area" style="left:'+num(pos[0])+'px;top:'+num(pos[1])+'px">'+esc(zone)+'</span>';
+      }
+      const unit=10**Math.floor(Math.log10(72/scale));
+      const km=[5,2,1].find(k=>k*unit*scale<=72)*unit;
+      surface.firstElementChild.innerHTML=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">${strokes}${arrows}${leaders}</svg>${buttons}<span class="north">↑ N</span><span class="distance" style="width:${num(km*scale)}px">${km>=1?km+' km':Math.round(km*1000)+' m'}</span>`;
+    }
+  }
+  info();layout();
+  const observer=new ResizeObserver(()=>draw());
+  observer.observe(panes);
+  return ()=>{observer.disconnect();if(dialog.open)dialog.close()};
+}
+
