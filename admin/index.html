@@ -162,7 +162,7 @@ let ME_MASTER = localStorage.getItem("ff_admin_master") === "1";
 let ME_CAPS = [], ME_RIGHTS = {};
 try { ME_CAPS = JSON.parse(localStorage.getItem("ff_admin_caps") || "[]"); } catch {}
 try { ME_RIGHTS = JSON.parse(localStorage.getItem("ff_admin_rights") || "{}"); } catch {}
-let TAB = "allocate";   // land on step 1 of the workflow
+let TAB = location.hash==="#route-planner" ? "route" : "allocate";
 let DRIVERS = [], ADMINS = [];   // last-loaded lists, for the Edit dialogs
 
 // The wh copy of this file is byte-identical JS; branding comes from the path.
@@ -277,6 +277,7 @@ function renderApp(){
     ...(hasCap("fulfilment")    ? [{id:"fulfillment", label:"2 · Fulfillment"}] : []),
     ...((hasCap("fulfilment")||hasCap("allocate")) ? [{id:"numbers", label:"⚠️ Numbers"}] : []),
     ...(hasCap("deliveries")    ? [{id:"orders",      label:"Orders"}]          : []),
+    ...(ME_MASTER && !IS_WH_APP ? [{id:"route",label:"Route Planner"}] : []),
     ...(hasCap("returns")       ? [{id:"returns",     label:"Returns"}]         : []),
     ...(hasCap("cash")          ? [{id:"cash",        label:"Cash"}]            : []),
     ...(hasCap("summary")       ? [{id:"summary",     label:"Summary"}]         : []),
@@ -308,10 +309,20 @@ function renderApp(){
     return;
   }
   if(!TABS.some(t=>t.id===TAB)) TAB=TABS[0].id;   // never land on a hidden tab
-  root.querySelectorAll(".tabs button").forEach(b=>{ b.onclick=()=>{ TAB=b.getAttribute("data-tab"); renderApp(); }; });
+  root.querySelectorAll(".tabs button").forEach(b=>{ b.onclick=()=>{ TAB=b.getAttribute("data-tab");
+    if(TAB==="route" || location.hash==="#route-planner")
+      history.replaceState(null,"",location.pathname+location.search+(TAB==="route"?"#route-planner":""));
+    renderApp();
+  }; });
   root.querySelector(`.tabs button[data-tab="${TAB}"]`)?.classList.add("on");
   startGeo();
-  if(TAB==="fulfillment") loadFulfillment();
+  if(TAB==="route" && ME_MASTER && !IS_WH_APP){
+    const panel=document.getElementById("panel");
+    import("./route-preview.js").then(({mount})=>{
+      if(panel.isConnected && TOKEN && ME_MASTER) mount(panel, API, TOKEN, logout);
+    }).catch(()=>{if(panel.isConnected) panel.textContent="Route Planner could not load. Please reload this page.";});
+  }
+  else if(TAB==="fulfillment") loadFulfillment();
   else if(TAB==="numbers") loadFlagged();
   else if(TAB==="returns") loadReturns();
   else if(TAB==="orders") loadOrders();
@@ -323,6 +334,14 @@ function renderApp(){
   else if(TAB==="wa") loadWa();
   else loadActivity();
 }
+
+window.addEventListener("hashchange",()=>{
+  if(!TOKEN || !ME_MASTER || IS_WH_APP) return;
+  if(location.hash==="#route-planner" || TAB==="route"){
+    TAB=location.hash==="#route-planner"?"route":"allocate";
+    renderApp();
+  }
+});
 
 // ---- Drivers ----
 async function loadDrivers(){
