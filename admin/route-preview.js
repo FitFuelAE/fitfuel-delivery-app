@@ -75,6 +75,11 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 </style><div id="daily">
 <div id="top"><div class="row"><h1>Aravind’s route</h1><span class="pill">Preview only</span></div>
 <p id="stamp"></p></div>
+<section aria-label="Trial results">
+<div class="row"><div><h2>Seven-day trial</h2><small>20–26 Dec 2026 · 10 AM UAE</small></div>
+<button id="loadTrial" type="button">View results</button></div>
+<div id="trial" role="status"></div>
+<small>Compares the morning plan with confirmed deliveries the next morning. Viewing saved results uses no Google requests.</small></section>
 <div class="controls"><label for="day">Warehouse orders due by</label>
 <select id="day"><option value="today">Today</option><option value="tomorrow">Tomorrow</option></select>
 <button class="primary" id="refresh">Load preview</button></div>
@@ -84,12 +89,12 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 <p>Dispatched orders are compared separately for today. The replay uses the most recent eligible delivery day.</p>
 <small>Each refresh sends coordinates and routing details to Google for up to 14 requests. No customer names, addresses or order references go to Google. Nothing is sent to the driver.</small></div>
 <div id="view"></div>
-<footer>UAE time · Round trips from Ajman warehouse. Dispatched stops assume a fresh departure from the warehouse. No live vehicle tracking, automatic refresh or changes to dispatch.</footer>
+<footer>UAE time · Round trips from Ajman warehouse. Dispatched stops assume a fresh departure from the warehouse. No live vehicle tracking or changes to dispatch.</footer>
 </div>`;
-  let active=null, releaseMap;
+  let active=null, releaseMap, releaseTrialMap;
   function cleanMap(){releaseMap?.();releaseMap=null}
   const lifecycle=new MutationObserver(()=>{
-    if(!host.isConnected){cleanMap();lifecycle.disconnect()}
+    if(!host.isConnected){cleanMap();releaseTrialMap?.();lifecycle.disconnect()}
   });
   lifecycle.observe(document.getElementById('root'),{childList:true});
   const fmt=(d,showTime=true)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dubai',day:'numeric',month:'short',year:'numeric',...(showTime?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{})}).format(new Date(d));
@@ -111,6 +116,103 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     $('refresh').textContent='Load preview';
   }
   reset();
+  $('loadTrial').onclick=async()=>{
+    releaseTrialMap?.();
+    const btn=$('loadTrial'),out=$('trial');
+    btn.disabled=true;
+    out.textContent='Reading saved results…';
+    try{
+      const r=await fetch(new URL('aravind-route-preview?trial=results',api),{
+        method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store',
+        redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)});
+      if(!host.isConnected)return;
+      if(r.status===401){logout();return}
+      if(!r.ok)throw Error();
+      const {rows,asOf,previewOnly}=await r.json();
+      if(!host.isConnected||!previewOnly||!Array.isArray(rows))throw Error();
+      const done=rows.filter(r=>r.state==='complete').map(r=>r.report);
+      const sum=k=>done.reduce((n,r)=>n+r[k],0);
+      const difference=(n,u)=>n===0?(u==='min'?'No change in':'Same distance'):Math.abs(n)+' '+u+(n>0?' less':' more');
+      const cost=(m,t)=>esc(m)+' min · '+(t/1000).toFixed(1)+' km';
+      const total=done.length?'<div class="result"><b>'+difference(sum('actualMinutes')-sum('plannedMinutes'),'min')+' driving</b>'+
+        difference(+((sum('actualMeters')-sum('plannedMeters'))/1000).toFixed(1),'km')+
+        '<small>Estimated for the morning plan over '+done.length+' comparable days · '+sum('matched')+' matched stops</small></div>':'';
+      const lines=Array.from({length:7},(_,i)=>{
+        const d='2026-12-'+(20+i),r=rows.find(x=>x.service_day===d);
+        const late=Date.parse(asOf)>Date.parse(d+'T10:15:00+04:00')+(r?.phase==='review'||r?.state==='ready'?86400000:0);
+        const p=r?.report||{};
+        const status=({failed:'Run failed',complete:'Compared',skipped:r?.phase==='review'?'Fewer than two matched':'Needs 2–25 eligible pins'})[r?.state]||
+          (late?'Run missing':!r?'Scheduled':r.state==='ready'?'Awaiting deliveries':'Processing');
+        const head='<b>'+(20+i)+' Dec</b> · '+status;
+        if(!r)return '<p>'+head+'</p>';
+        const paired=r.state==='complete';
+        return '<details><summary>'+head+(paired?' · '+(p.actualMinutes===p.plannedMinutes?'Same drive time':difference(p.actualMinutes-p.plannedMinutes,'min')):'')+'</summary>'+
+          (p.planned!=null?'<p>'+esc(p.planned)+' eligible of '+esc(p.assigned)+' assigned · '+esc(p.estimated)+' estimated pins</p>':'')+
+          (p.matched!=null?'<p>'+esc(p.matched)+' matched · '+esc(p.missed)+' unconfirmed · '+esc(p.extra)+' other deliveries</p>':'')+
+          (paired?'<div class="metrics"><div><b>Actual order</b><p>'+cost(p.actualMinutes,p.actualMeters)+'</p></div><div><b>Morning plan</b><p>'+cost(p.plannedMinutes,p.plannedMeters)+'</p></div></div>'+
+          '<p>Matched stops numbered in plan order. Aravind confirmed them in this order</p><b>'+esc(p.order.join(' → '))+'</b>'+
+          '<p>'+esc(p.span)+' min between first and last matched confirmations, including stops. Traffic replay for '+date(p.replay)+'.</p>'+
+          '<button type="button" class="map-day" data-day="'+d+'">Show street map</button> <small>One Google map load</small><div class="trial-geo"></div>':'')+
+          '<small>'+esc(p.calls||0)+' Google Routes requests recorded</small></details>';
+      }).join('');
+      out.innerHTML=total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
+        '<small>Checked '+esc(fmt(asOf))+' · Final review 27 Dec at 10 AM · Google Maps</small><hr>';
+      for(const b of out.querySelectorAll('.map-day'))b.onclick=()=>openTrialMap(b);
+      btn.textContent='Refresh results';
+    }catch{out.textContent='Could not read the trial. Please retry.'}
+    finally{btn.disabled=false}
+  };
+  async function openTrialMap(b){
+    releaseTrialMap?.();
+    const box=b.parentElement.querySelector('.trial-geo');
+    const canvas=document.createElement('div');
+    let view,closed=false;
+    releaseTrialMap=()=>{
+      closed=true;view?.dispose();canvas.remove();box.replaceChildren();b.disabled=false;
+      releaseTrialMap=null;
+    };
+    b.disabled=true;box.textContent='Checking confirmation pins…';
+    try{
+      const url=new URL('aravind-route-preview?trial=map',api);
+      url.searchParams.set('date',b.dataset.day);
+      const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store',
+        redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)});
+      if(closed)return;
+      if(r.status===401){logout();return}
+      if(!r.ok)throw Error();
+      const {points,order,depot,previewOnly}=await r.json();
+      if(!previewOnly||points.length!==order.length||!points.length||closed)throw Error();
+      const maps=await loadStreets();
+      if(closed)return;
+      const xy=({lat,lng})=>[(lng-55)*111.32*Math.cos(25.25*Math.PI/180),(26-lat)*111.32];
+      const stops=points.map(xy);
+      const traces=[stops,stops.map((_,j)=>stops[order.indexOf(j+1)])].map(stops=>({
+        stops,legs:[[xy(depot),...stops,xy(depot)]]}));
+      const details=order.map((n,i)=>({order:[i,n-1]}));
+      box.innerHTML='<div class="road-shell"><div class="road-key"><span><i></i>Actual order</span><span><i></i>Morning plan</span><span><b>W</b> Ajman</span></div>'+
+        '<p>Lines connect confirmation pins in visit order. They don’t show the roads driven. The estimates use the morning delivery pins.</p>'+
+        '<div class="view-modes"><button data-layer="both">Both</button><button data-layer="0">Actual</button><button data-layer="1">Plan</button><button class="fit">Fit</button><button class="close">Close</button></div>'+
+        '<slot name="trial-street"></slot><p class="selection" aria-live="polite"></p></div>';
+      canvas.slot='trial-street';canvas.style.cssText='width:100%;height:clamp(360px,60vh,630px);margin:10px 0;border-radius:12px;overflow:hidden';
+      host.append(canvas);
+      let mode='both',index=0;
+      const buttons=box.querySelectorAll('[data-layer]');
+      function update(){
+        for(const el of buttons)el.setAttribute('aria-pressed',String(el.dataset.layer===mode));
+        view.update(mode,index);
+        box.querySelector('.selection').textContent='Actual stop '+(index+1)+' · Planned stop '+order[index];
+      }
+      view=streetView(maps,canvas,traces,details,['#2554bb','#bd460b'],i=>{index=i;update()},true);
+      for(const el of buttons)el.onclick=()=>{mode=el.dataset.layer;update()};
+      box.querySelector('.fit').onclick=view.fit;
+      box.querySelector('.close').onclick=releaseTrialMap;
+      update();
+    }catch{
+      if(closed)return;
+      releaseTrialMap();
+      box.textContent='Map unavailable. Check connectivity and that all matched deliveries have reliable GPS confirmations.';
+    }
+  }
   $('day').onchange=reset;
   $('refresh').onclick=async()=>{
     if(!host.isConnected||$('refresh').disabled)return;
@@ -256,6 +358,8 @@ function routeFigure(slot,base,plan,labels,esc) {
     </div><div class="zoom-tools"><button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button><button aria-label="Fit both routes">Fit</button></div></div>
     <div class="road-panes"></div>
     <div class="road-caption"><span translate="no">Google Maps</span><small>North up · Road paths only · Drag to pan</small></div>
+    <div class="row"><button type="button" class="street-toggle">Show street map</button><small class="street-status" role="status">One Google map load</small></div>
+    <div class="street" hidden><slot name="streets"></slot></div>
     <div class="road-info" aria-live="polite"></div>
     <label class="road-lookup">Find a delivery <select aria-label="Find a delivery"></select></label>
     <small>Numbers show visit order. Select a stop to compare its position and ETA. Lines show the forecast paths, not a GPS track.</small>`;
@@ -264,6 +368,35 @@ function routeFigure(slot,base,plan,labels,esc) {
   const panes=get('.road-panes'),more=get('.enlarge'),lookup=get('select');
   const modes=[...shell.querySelectorAll('[data-view]')];
   const [minus,plus,fit]=shell.querySelectorAll('.zoom-tools button');
+  let streets=null, streetOpen=false, released=false;
+  const toggle=get('.street-toggle'),streetBox=get('.street'),status=get('.street-status');
+  const canvas=document.createElement('div');
+  canvas.slot='streets';
+  canvas.style.cssText='height:clamp(360px,60vh,740px);width:100%;margin:10px 0;border-radius:12px;overflow:hidden';
+  function showStreet(on){
+    streetOpen=on;
+    streetBox.hidden=!on;panes.hidden=on;get('.road-caption').hidden=on;
+    get('[data-view="split"]').hidden=on;
+    minus.hidden=plus.hidden=on;
+    toggle.textContent=on?'Show route lines only':'Show street map';
+    status.textContent=on?'Drag or zoom on Google Maps':streets?'Map loaded':'One Google map load';
+    if(on&&mode==='split')mode='both';
+    layout();
+  }
+  toggle.onclick=async()=>{
+    if(streets){showStreet(!streetOpen);if(streetOpen)streets.fit();return}
+    toggle.disabled=true;status.textContent='Loading street map…';
+    try{
+      const maps=await loadStreets();
+      if(released||!shell.isConnected)return;
+      shell.getRootNode().host.append(canvas);
+      showStreet(true);
+      streets=streetView(maps,canvas,traces,details,palette,i=>select(i));
+      streets.update(mode,focus);
+    }catch{
+      if(!released){showStreet(false);canvas.remove();status.textContent='Street map unavailable. Retry or use the road paths.'}
+    }finally{toggle.disabled=false}
+  };
   const dialog=document.createElement('dialog');
   dialog.className='road-dialog';dialog.setAttribute('aria-label','Route comparison');
   slot.append(dialog);
@@ -282,6 +415,7 @@ function routeFigure(slot,base,plan,labels,esc) {
   const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
   function select(i,centerOnStop=false){
     focus=i;info();
+    if(streetOpen&&streets){streets.update(mode,focus);if(centerOnStop)streets.locate(i);return}
     if(centerOnStop){
       const k=mode==='1'?1:0;
       const pt=traces[k].stops[details[i].order[k]];
@@ -294,11 +428,12 @@ function routeFigure(slot,base,plan,labels,esc) {
   function reset(){zoom=1;offset=[0,0];draw()}
   minus.onclick=()=>{zoom=Math.max(1,zoom/1.6);if(zoom===1)reset();else draw()};
   plus.onclick=()=>{zoom=Math.min(64,zoom*1.6);draw()};
-  fit.onclick=reset;
+  fit.onclick=()=>streetOpen?streets?.fit():reset();
   for(const b of modes)b.onclick=()=>{mode=b.dataset.view;layout()};
   let scale=1;
   function layout(){
     for(const b of modes)b.setAttribute('aria-pressed',String(mode===b.dataset.view));
+    if(streetOpen){streets?.update(mode,focus);return}
     const views=mode==='split'?[[0],[1]]:mode==='both'?[[0,1]]:[[Number(mode)]];
     panes.dataset.mode=mode;
     panes.replaceChildren();
@@ -350,7 +485,7 @@ function routeFigure(slot,base,plan,labels,esc) {
     best=best||[x,y,half];used.push(best);return best;
   }
   function draw(){
-    if(!shell.isConnected)return;
+    if(!shell.isConnected||streetOpen)return;
     minus.disabled=zoom<=1;plus.disabled=zoom>=64;
     for(const pane of panes.children){
       const surface=pane.querySelector('.road-surface'),layers=pane.layers;
@@ -419,6 +554,103 @@ function routeFigure(slot,base,plan,labels,esc) {
   info();layout();
   const observer=new ResizeObserver(()=>draw());
   observer.observe(panes);
-  return ()=>{observer.disconnect();if(dialog.open)dialog.close()};
+  return ()=>{released=true;streets?.dispose();canvas.remove();observer.disconnect();if(dialog.open)dialog.close()};
 }
 
+
+// Public browser identifier, HTTP referrers restricted to delivery.fitfuel.ae and
+// Maps JavaScript only. The private Google Routes credential remains on Supabase.
+let mapsReady;
+function loadStreets(){
+  if(window.google?.maps?.Map)return Promise.resolve(window.google.maps);
+  if(!mapsReady)mapsReady=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    const timeout=setTimeout(fail,18000);
+    function fail(){clearTimeout(timeout);mapsReady=null;script.remove();reject(Error('Street maps unavailable'))}
+    window.fitFuelStreetReady=()=>{
+      clearTimeout(timeout);
+      delete window.fitFuelStreetReady;
+      if(window.google?.maps?.Map)resolve(window.google.maps);else fail();
+    };
+    script.async=true;
+    script.onerror=fail;
+    script.src='https://maps.googleapis.com/maps/api/js?key=AIzaSyC8RJqrpA_jmtOcmWOUJhITJF0QMpW4Ykw&loading=async&callback=fitFuelStreetReady&v=quarterly';
+    document.head.append(script);
+  });
+  return mapsReady;
+}
+
+function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
+  const geo=([x,y])=>({lat:26-y/111.32,lng:55+x/(111.32*Math.cos(25.25*Math.PI/180))});
+  const bounds=new maps.LatLngBounds();
+  const paths=traces.map(t=>t.legs.flat().map(p=>{const pos=geo(p);bounds.extend(pos);return pos}));
+  const map=new maps.Map(canvas,{center:paths[0][0],zoom:10,mapTypeId:'roadmap',
+    mapTypeControl:false,streetViewControl:false,fullscreenControl:false,clickableIcons:false,
+    gestureHandling:'greedy',keyboardShortcuts:true,rotateControl:false,tilt:0});
+  const lines=paths.map((path,i)=>new maps.Polyline({path,map,strokeColor:colors[i],strokeWeight:i?4:7,
+    strokeOpacity:trial?0.55:0.9,clickable:false,zIndex:i+1}));
+  const fit=()=>map.fitBounds(bounds,48);
+  let layers=[0,1],selected=0;
+  function position(i){
+    const k=layers[0];
+    return i<0?paths[0][0]:geo(traces[k].stops[details[i].order[k]]);
+  }
+  class Badges extends maps.OverlayView{
+    onAdd(){
+      this.badges=[-1,...details.keys()].map(i=>{
+        const el=document.createElement(i<0?'div':'button');
+        el.style.cssText='position:absolute;display:flex;transform:translate(-50%,-50%);border-radius:20px;border:2px solid white;background:#163f32;box-shadow:0 1px 6px #18243788;overflow:hidden;color:white;font:bold 12px/24px system-ui;padding:0;cursor:pointer';
+        if(i<0){el.textContent='W';el.title='Ajman warehouse';el.style.padding='0 7px'}
+        else{el.type='button';el.onclick=()=>onSelect(i)}
+        maps.OverlayView.preventMapHitsAndGesturesFrom(el);
+        this.getPanes().overlayMouseTarget.append(el);
+        return el;
+      });
+      this.refresh();
+    }
+    refresh(){
+      this.badges?.forEach((el,j)=>{
+        if(!j)return;
+        const d=details[j-1];
+        el.replaceChildren(...layers.map(k=>{
+          const v=document.createElement('span');
+          v.style.cssText='width:24px;text-align:center;background:'+colors[k];
+          v.textContent=String(d.order[k]+1);return v;
+        }));
+        el.title=(trial?'Actual stop ':'Normal stop ')+(d.order[0]+1)+' · Optimized stop '+(d.order[1]+1);
+        el.setAttribute('aria-label',el.title);
+        el.style.zIndex=selected===j-1?'99':'1';
+        el.style.outline=selected===j-1?'3px solid #163f32':'';
+      });
+    }
+    draw(){
+      const projection=this.getProjection();
+      const occupied=[];
+      this.badges?.forEach((el,j)=>{
+        const p=projection.fromLatLngToDivPixel(new maps.LatLng(position(j-1)));
+        if(!p)return;
+        let y=p.y;
+        for(let n=1;n<=52&&occupied.some(([a,b])=>Math.abs(p.x-a)<(layers.length===2?54:30)&&Math.abs(y-b)<30);n++){
+          y=p.y+Math.ceil(n/2)*(n%2?-31:31);
+        }
+        occupied.push([p.x,y]);
+        el.style.left=p.x+'px';el.style.top=y+'px';
+        el.style.visibility='visible';
+        if(!el.leader){
+          const line=el.leader=document.createElement('div');
+          line.style.cssText='position:absolute;width:1px;background:#183c33;pointer-events:none';
+          this.getPanes().overlayLayer.append(line);
+        }
+        Object.assign(el.leader.style,{left:p.x+'px',top:Math.min(y,p.y)+'px',height:Math.abs(y-p.y)+'px'});
+      });
+    }
+    onRemove(){this.badges?.forEach(el=>{el.leader?.remove();el.remove()});this.badges=null}
+  }
+  const badges=new Badges();badges.setMap(map);fit();
+  return {fit,update(mode,index){
+    selected=index;layers=mode==='both'?[0,1]:[Number(mode)];
+    lines.forEach((line,k)=>line.setVisible(layers.includes(k)));
+    badges.refresh();if(badges.badges)badges.draw();
+  },locate(i){map.panTo(position(i));if(map.getZoom()<14)map.setZoom(14)},
+    dispose(){badges.setMap(null);lines.forEach(line=>line.setMap(null));maps.event.clearInstanceListeners(map)}};
+}
