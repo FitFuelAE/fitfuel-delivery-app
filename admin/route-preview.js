@@ -125,7 +125,56 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     $('refresh').textContent='Load preview';
   }
   reset();
-  // A read-only replay. Files and parsed tracks live only in this mounted view.
+  // Import only the route. Exclude address labels, descriptions and stoppage details.
+  function routeFile(name,xml,expected,pins){
+    const m=/^a_75699_(1[5-8]|2[0-6])_12_2026_(0[1-9]|1[0-2])_([0-5]\d)_([0-5]\d)_(am|pm)_to_\1_12_2026_(0[1-9]|1[0-2])_([0-5]\d)_([0-5]\d)_(am|pm)(?: \(\d+\))?\.kml$/i.exec(name);
+    if(!m||'2026-12-'+m[1]!==expected)throw Error('Choose the original A-75699 playback for this date.');
+    const clock=i=>[String(Number(m[i])%12+(m[i+3].toLowerCase()==='pm'?12:0)).padStart(2,'0'),m[i+1],m[i+2]].join(':');
+    const start=clock(2),end=clock(6);
+    if(start<'10:00:00'||end>'22:00:00'||start>=end)throw Error('Choose the 10 AM to 10 PM playback.');
+    const groups=readFalconKml(xml,name);
+    const doc=new DOMParser().parseFromString(xml,'application/xml');
+    if(doc.getElementsByTagNameNS('*','name')[0]?.textContent.trim()!=='A-75699'||groups.length!==1)throw Error('Expected one A-75699 route.');
+    const data=Array.from(doc.getElementsByTagNameNS('*','Data'));
+    const field=n=>data.find(v=>v.getAttribute('name')===n)?.textContent.trim()||'';
+    const distance=field('Distance'),running=field('Running');
+    const times=data.filter(v=>/^(Depart|Reached) Time$/.test(v.getAttribute('name'))).map(v=>v.textContent.trim()).filter(x=>x!=='--');
+    const toStamp=i=>m[1]+'-12-2026 '+m.slice(i,i+3).join(':')+' '+m[i+3].toUpperCase();
+    if(!/^\d{1,4}(\.\d{1,3})? km$/.test(distance)||!/^\d\d:[0-5]\d$/.test(running)||
+       !times.includes(toStamp(2))||!times.includes(toStamp(6))||times.some(x=>!x.startsWith(m[1]+'-12-2026 ')))
+      throw Error('Check the date and times inside the Falcon file.');
+    if(groups[0].length>20000||!groups[0].every(([t,y,x])=>t===null&&y>=24.6&&y<=25.65&&x>=54.8&&x<=55.95))throw Error('Unexpected playback coordinates.');
+    const t=Date.parse(expected+'T00:00:00+04:00');
+    const track=falconTrack(groups,t+36000000,t+79200000,pins,true);
+    if(!track)throw Error('No reliable GPS match for this day.');
+    const coords=groups[0].map(([,y,x])=>x+','+y).join(' ');
+    const route='<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>A-75699</name><Placemark><name>Route</name><ExtendedData>'+
+      [['Distance',distance],['Running',running],['Depart Time',toStamp(2)],['Reached Time',toStamp(6)]].map(([k,v])=>'<Data name="'+k+'"><value>'+v+'</value></Data>').join('')+
+      '</ExtendedData><LineString><coordinates>'+coords+'</coordinates></LineString></Placemark></Document></kml>';
+    return {track:{...track,distance,running},file:{date:expected,name:name.toLowerCase().replace(/ \(\d+\)\.kml$/,'.kml'),xml:route}};
+  }
+  async function playback(d,pins,file){
+    let result;
+    try{
+      const r=await fetch(new URL('aravind-route-preview?trial=playback',api),{method:'POST',
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify(file?{action:'save',...file}:{action:'read',date:d}),
+        cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(20000)});
+      if(r.status===401){logout();throw Error()}
+      if(r.status===409)throw Error('A different route is already saved.');
+      if(r.status===410)throw Error('GPS storage expired.');
+      if(!r.ok)throw Error();
+      result=await r.json();
+      if(!result.previewOnly||result.date!==d||!('file' in result))throw Error();
+      if(file&&(result.file?.name!==file.name||result.file?.xml!==file.xml))throw Error();
+    }catch(e){
+      if(['A different route is already saved.','GPS storage expired.'].includes(e.message))throw e;
+      throw Error(file?'Save unconfirmed. Reopen to check.':'Could not load saved GPS. Reopen to retry.');
+    }
+    if(result.file===null)return null;
+    return routeFile(result.file.name,result.file.xml,d,pins).track;
+  }
+
   const historyRoot=$('pastDays'),historyLoader=$('loadPast');
   const replays=new Map(),tracks=new Map(),views=new Map();
   const historyEnd=Date.parse('2027-01-01T00:00:00+04:00');
@@ -152,9 +201,8 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     section.querySelector('.gpsReadout').textContent=track?
       'Falcon · '+track.distance+' · '+track.running+' running (h:mm) · '+track.n+' plotted positions'+(p.count?' · near '+track.near+' of '+p.count+' stops':'')+
       (track.gaps?' · '+track.gaps+' gaps omitted':'')+'. Full playback window, including other travel. No individual point times.':
-      'No Falcon file loaded. Select the original A-75699 playback KML for this date.';
+      'Use Save Falcon files to store a route-only KML in private Supabase storage through 31 Dec. Choose the original A-75699 playback.';
     section.querySelector('.past-key').textContent=track?'Falcon GPS':'Confirmation order · estimated roads';
-    section.querySelector('.clearTrack').hidden=!track;
     section.querySelector('.past-map').hidden=!(p.state==='complete'||track);
     $('hbtn-'+p.date).querySelector('small').textContent=(p.count?p.count+' stops':'Swiftbox')+(track?' · GPS':'');
     if(v){
@@ -228,10 +276,10 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     const gains=sum('actualMinutes')-sum('plannedMinutes'),delta=sum('actualMeters')-sum('plannedMeters');
     historyRoot.innerHTML=(done.length?'<div class="result"><b>'+diff(gains,'min')+' estimated driving · '+diff(Number((delta/1000).toFixed(1)),'km')+'</b><small>'+
       done.length+' delivery days · '+sum('count')+' stops · '+duration(sum('actualMinutes'))+' → '+duration(sum('plannedMinutes'))+' · '+km(sum('actualMeters'))+' → '+km(sum('plannedMeters'))+'</small></div>':'')+
-      '<div class="row"><button id="pastImport">Load Falcon files</button><input type="file" multiple hidden id="pastFiles" accept=".kml"><small id="pastStatus" role="status">Choose up to four original KML files. They stay in this tab.</small></div>'+
+      '<div class="row"><button id="pastImport">Save Falcon files</button><input type="file" multiple hidden id="pastFiles" accept=".kml"><small id="pastStatus" role="status">Checking saved routes…</small></div>'+
       '<nav aria-label="Replay dates" class="past-tabs">'+days.map(p=>'<button id="hbtn-'+p.date+'">'+date(p.date).slice(0,6)+'<small></small></button>').join('')+'</nav>'+
       days.map(p=>'<div hidden id="past-'+p.date+'">'+daySummary(p)+
-      '<div class="gpsReadout"></div><div class="row"><button class="past-map">'+(p.state==='complete'?'Show comparison map':'View GPS map')+'</button><button hidden class="clearTrack">Clear GPS</button><small>One Google map load per opened date</small></div>'+
+      '<div class="gpsReadout"></div><div class="row"><button class="past-map">'+(p.state==='complete'?'Show comparison map':'View GPS map')+'</button><small>One Google map load per opened date</small></div>'+
       '<div hidden class="road-shell past-tools"><div class="road-key"><span><i></i><strong class="past-key"></strong></span>'+(p.state==='complete'?'<span><i></i>Optimized</span><span>W · Ajman</span>':'')+'</div>'+
       '<slot name="street-'+p.date+'"></slot><div class="road-tools">'+(p.state==='complete'?'<div class="view-modes"><button data-show="both">Both</button><button data-show="0">Recorded order</button><button data-show="1">Optimized</button></div>':'')+'<small class="past-stop"></small></div><small>Google Maps · Blue GPS lines join recorded positions and may miss turns. Time and distance savings compare two Google forecasts only.</small></div></div>').join('');
     for(const p of days){
@@ -239,42 +287,59 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       $('hbtn-'+p.date).onclick=()=>chooseHistory(p.date);
       const s=$('past-'+p.date);
       s.querySelector('.past-map').onclick=()=>showHistoryMap(p);
-      s.querySelector('.clearTrack').onclick=()=>{tracks.delete(p.date);updateTrack(p);$('pastStatus').textContent=tracks.size+' files loaded'};
       updateTrack(p);
     }
     chooseHistory(done[0]?.date||days[0].date);
-    $('pastImport').onclick=()=>$('pastFiles').click();
+    const status=$('pastStatus'),button=$('pastImport');
+    const activeView=()=>host.isConnected&&status.isConnected;
+    function apply(d,track){
+      tracks.set(d,track);
+      updateTrack(replays.get(d));
+    }
+    function report(errors=[]){
+      status.textContent=tracks.size+' of 4 GPS routes saved · Private until 1 Jan UAE'+(errors.length?' · '+errors.join(' '):'');
+      status.classList.toggle('warn',errors.length>0);
+    }
+    button.onclick=()=>$('pastFiles').click();
     $('pastFiles').onchange=async()=>{
       const input=$('pastFiles'),files=Array.from(input.files);input.value='';
-      if(!files.length)return;
-      const status=$('pastStatus');
+      if(!files.length||button.disabled)return;
+      button.disabled=true;
+      status.textContent='Checking playback files…';
+      const errors=[];
       try{
         if(files.length>4)throw Error('Choose up to four playback files.');
         const batch=new Map();
         for(const f of files){
-          const m=/^a_75699_(1[5-8])_12_2026_(\d\d)_(\d\d)_(\d\d)_(am|pm)_to_\1_12_2026_(\d\d)_(\d\d)_(\d\d)_(am|pm)(?: \(\d+\))?\.kml$/i.exec(f.name);
-          if(!m||f.size>12000000)throw Error('Choose original 15–18 Dec A-75699 playback KML files under 12 MB.');
-          const d='2026-12-'+m[1],p=replays.get(d);
+          const d='2026-12-'+f.name.slice(8,10);
+          if(!replays.has(d)||f.size>12000000)throw Error('Choose original 15–18 Dec A-75699 playback files under 12 MB.');
           if(batch.has(d))throw Error('Choose a single file per day.');
-          const sec=i=>(Number(m[i])%12+(m[i+3].toLowerCase()==='pm'?12:0))*3600+Number(m[i+1])*60+Number(m[i+2]);
-          if(sec(2)<36000||sec(6)>79200||sec(2)>=sec(6))throw Error('Choose the 10 AM to 10 PM export.');
-          const xml=await f.text(),groups=readFalconKml(xml,f.name);
-          const doc=new DOMParser().parseFromString(xml,'application/xml');
-          if(doc.getElementsByTagNameNS('*','name')[0]?.textContent.trim()!=='A-75699')throw Error('Vehicle mismatch.');
-          const data=Array.from(doc.getElementsByTagNameNS('*','Data'));
-          const field=n=>data.find(v=>v.getAttribute('name')===n)?.textContent.trim()||'';
-          const dist=field('Distance'),run=field('Running');
-          if(!/^\d+(\.\d+)? km$/.test(dist)||!/^\d\d:\d\d$/.test(run)||!data.some(v=>/^(Depart|Reached) Time$/.test(v.getAttribute('name'))&&v.textContent.trim().startsWith(m[1]+'-12-2026'))||
-            data.some(v=>/^(Depart|Reached) Time$/.test(v.getAttribute('name'))&&v.textContent.trim()!=='--'&&!v.textContent.trim().startsWith(m[1]+'-12-2026')))throw Error('Check the vehicle and dates in the Falcon export.');
-          const t=Date.parse(d+'T00:00:00+04:00'),track=falconTrack(groups,t+36000000,t+79200000,p.points||[],true);
-          if(!track)throw Error('No reliable GPS match for '+date(d)+'. Check the file.');
-          batch.set(d,{...track,distance:dist,running:run});
+          const {file}=routeFile(f.name,await f.text(),d,replays.get(d).points||[]);
+          batch.set(d,file);
         }
-        for(const [d,track] of batch){tracks.set(d,track);updateTrack(replays.get(d))}
-        status.textContent=tracks.size+' of 4 files loaded · This tab only';
+        for(const [d,file] of batch){
+          if(!activeView())return;
+          status.textContent='Saving '+date(d)+' privately…';
+          try{
+            const track=await playback(d,replays.get(d).points||[],file);
+            if(!activeView())return;
+            apply(d,track);
+          }catch(e){errors.push(date(d)+' · '+e.message)}
+        }
         if(batch.size===1)chooseHistory(batch.keys().next().value);
-      }catch(e){status.textContent=e.message||'Could not read playback.'}
+      }catch(e){errors.push(e.message||'Could not read playback.')}
+      finally{if(activeView()){report(errors);button.disabled=false}}
     };
+    button.disabled=true;
+    status.textContent='Checking for saved routes…';
+    Promise.allSettled(days.map(async p=>{
+      const saved=await playback(p.date,p.points||[]);
+      if(activeView()&&saved)apply(p.date,saved);
+    })).then(results=>{
+      if(!activeView())return;
+      report(results.flatMap((r,i)=>r.status==='rejected'?[date(days[i].date)+' · '+r.reason.message]:[]));
+      button.disabled=false;
+    });
   }
   historyLoader.onclick=async()=>{
     historyLoader.disabled=true;
@@ -370,8 +435,8 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       const details=order.map((n,i)=>({order:[i,n-1]}));
       box.innerHTML='<div class="road-shell"><div class="road-key"><span><i></i><strong class="actualLabel">Confirmation order</strong></span><span><i></i>Morning plan</span><span><b>W</b> Ajman</span></div>'+
         '<small>'+(traces[1].road?'Orange shows the original 10 AM forecast for all planned stops.':'Orange connects matched stops in plan order. Road forecast unavailable.')+' Numbers refer to matched deliveries only.</small>'+
-        '<div class="row"><button type="button" class="load-kml">Load Falcon KML</button><input type="file" accept=".kml" hidden><button type="button" class="remove-kml" hidden>Clear file</button></div>'+
-        '<small>Falcon → A-75699 → Playback → '+date(b.dataset.day)+' → Download KML. Choose delivery hours only. The file stays in this browser.</small>'+
+        '<div class="row"><button type="button" class="load-kml">Save Falcon KML</button><input type="file" accept=".kml" hidden></div>'+
+        '<small>Falcon → A-75699 → Playback → '+date(b.dataset.day)+' → Download KML. Use the 10 AM–10 PM export. The route is saved privately in Supabase through 31 Dec.</small>'+
         '<p role="status" class="fixInfo"></p><p role="alert" class="warn"></p>'+
         '<div class="view-modes"><button data-layer="both">Both</button><button data-layer="0">Actual</button><button data-layer="1">Plan</button><button class="fit">Fit</button><button class="close">Close</button></div>'+
         '<slot name="trial-street"></slot><p class="selection" aria-live="polite"></p></div>';
@@ -385,9 +450,8 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         box.querySelector('.selection').textContent='Actual stop '+(index+1)+' · Planned stop '+order[index];
       }
       view=streetView(maps,canvas,traces,details,['#2554bb','#bd460b'],i=>{index=i;update()},true);
-      const q=s=>box.querySelector(s),file=q('input'),clear=q('.remove-kml');
-      function applyTrack(track,local){
-        clear.hidden=!local;
+      const q=s=>box.querySelector(s),file=q('input');
+      function applyTrack(track){
         q('.actualLabel').textContent=track?'Falcon GPS':'Confirmation order';
         q('.fixInfo').textContent=track?track.note:'Blue connects delivery confirmations only. Load a GPS track to see the vehicle path.';
         q('.warn').textContent='';
@@ -395,24 +459,35 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         mode='both';update();
       }
       const automatic=fixes?.length?falconTrack([fixes],from,to,points,false):null;
-      applyTrack(automatic,false);
-      clear.onclick=()=>applyTrack(automatic,false);
-      q('.load-kml').onclick=()=>file.click();
+      applyTrack(automatic);
+      const save=q('.load-kml');
+      save.disabled=true;
+      save.onclick=()=>file.click();
+      function displaySaved(track){
+        applyTrack(track);
+        q('.fixInfo').textContent='Saved privately until 1 Jan UAE · '+track.note;
+        save.hidden=true;
+      }
       file.onchange=async()=>{
         const f=file.files[0];file.value='';
-        if(!f)return;
+        if(!f||save.disabled||closed)return;
+        save.disabled=true;
         try{
-          if(!clear.hidden)applyTrack(automatic,false);
-          if(!/\.kml$/i.test(f.name)||f.size>12000000)throw Error('Select a KML file under 12 MB.');
-          const xml=await f.text();
-          if(closed)return;
-          const input=readFalconKml(xml,f.name);
-          const track=falconTrack(input,from,to,points,true);
-          if(!track)throw Error('No reliable track near this day’s delivery pins. Check the file, date and vehicle.');
-          if(track.unverified&&!confirm('This KML has no per-point times. Confirm it covers A-75699 delivery hours on '+date(b.dataset.day)+' only.'))return;
-          applyTrack(track,true);
-        }catch(e){q('.warn').textContent=e.message||'Could not read KML.'}
+          if(f.size>12000000)throw Error('Select an original KML under 12 MB.');
+          const {file:route}=routeFile(f.name,await f.text(),b.dataset.day,points);
+          if(closed||!host.isConnected)return;
+          q('.warn').textContent='Saving GPS privately…';
+          const saved=await playback(b.dataset.day,points,route);
+          if(!closed)displaySaved(saved);
+        }catch(e){if(!closed)q('.warn').textContent=e.message||'Could not save KML.'}
+        finally{if(!closed)save.disabled=false}
       };
+      q('.warn').textContent='Checking for saved GPS…';
+      playback(b.dataset.day,points).then(saved=>{
+        if(closed)return;
+        if(saved)displaySaved(saved);
+        else q('.warn').textContent='';
+      }).catch(e=>{if(!closed)q('.warn').textContent=e.message}).finally(()=>{if(!closed)save.disabled=false});
       for(const el of buttons)el.onclick=()=>{mode=el.dataset.layer;update()};
       box.querySelector('.fit').onclick=view.fit;
       box.querySelector('.close').onclick=releaseTrialMap;
@@ -882,7 +957,7 @@ function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
 }
 
 // Parse numeric geography only. No HTML, styling or linked resources from the KML
-// are inserted in the admin document. The source file never leaves this browser.
+// are inserted in the admin document. Only validated route data is sent to the owner preview.
 function readFalconKml(xml,name){
   if(/<!DOCTYPE|<!ENTITY|<([\w.-]+:)?NetworkLink\b/i.test(xml))throw Error('Use a standalone playback KML without external links.');
   const doc=new DOMParser().parseFromString(xml,'application/xml');
