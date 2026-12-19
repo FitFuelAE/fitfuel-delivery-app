@@ -87,6 +87,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 <section aria-label="Trial results">
 <div class="row"><div><h2>Seven-day trial</h2><small>20–26 Dec 2026 · 10 AM UAE</small></div>
 <button id="loadTrial" type="button">View results</button></div>
+<p><b>Falcon · A-75699</b> &nbsp; GPS route and daily mileage for 10 AM–10 PM UAE. Check results after 10:15 AM the next day.</p>
 <div id="trial" role="status"></div>
 <small>Compares the morning plan with confirmed deliveries the next morning. Viewing saved results uses no Google requests.</small></section>
 <div class="controls"><label for="day">Warehouse orders due by</label>
@@ -151,7 +152,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     const route='<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>A-75699</name><Placemark><name>Route</name><ExtendedData>'+
       [['Distance',distance],['Running',running],['Depart Time',toStamp(2)],['Reached Time',toStamp(6)]].map(([k,v])=>'<Data name="'+k+'"><value>'+v+'</value></Data>').join('')+
       '</ExtendedData><LineString><coordinates>'+coords+'</coordinates></LineString></Placemark></Document></kml>';
-    return {track:{...track,distance,running},file:{date:expected,name:name.toLowerCase().replace(/ \(\d+\)\.kml$/,'.kml'),xml:route}};
+    return {track:{...track,distance,running,csv:field('Source').startsWith('Falcon Travel Detail CSV.')},file:{date:expected,name:name.toLowerCase().replace(/ \(\d+\)\.kml$/,'.kml'),xml:route}};
   }
   async function playback(d,pins,file){
     let result;
@@ -369,7 +370,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       if(!host.isConnected)return;
       if(r.status===401){logout();return}
       if(!r.ok)throw Error();
-      const {rows,asOf,previewOnly}=await r.json();
+      const {rows,asOf,previewOnly,mileage,gpsDays}=await r.json();
       if(!host.isConnected||!previewOnly||!Array.isArray(rows))throw Error();
       const done=rows.filter(r=>r.state==='complete').map(r=>r.report);
       const sum=k=>done.reduce((n,r)=>n+r[k],0);
@@ -378,6 +379,20 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       const total=done.length?'<div class="result"><b>'+difference(sum('actualMinutes')-sum('plannedMinutes'),'min')+' driving</b>'+
         difference(+((sum('actualMeters')-sum('plannedMeters'))/1000).toFixed(1),'km')+
         '<small>Estimated for the morning plan over '+done.length+' comparable days · '+sum('matched')+' matched stops</small></div>':'';
+      const expired=Date.parse(asOf)>=historyEnd;
+      const km=new Map(),gps=new Set();
+      const inTrial=d=>/^2026-12-2[0-6]$/.test(d);
+      if(!expired&&Array.isArray(mileage))for(const x of mileage){
+        if(inTrial(x.service_day)&&Number.isInteger(x.meters)&&x.meters>=0&&x.meters<=1500000)km.set(x.service_day,x.meters);
+      }
+      if(!expired&&Array.isArray(gpsDays))for(const x of gpsDays)if(inTrial(x.service_day))gps.add(x.service_day);
+      const daily=m=>(m/1000).toFixed(2)+' km';
+      const measured=expired?'<p>Falcon trial data expired on 1 Jan UAE.</p>':
+        '<div class="metrics"><div><b>Falcon daily mileage</b><strong>'+
+        (km.size?daily([...km.values()].reduce((a,b)=>a+b,0)):Array.isArray(mileage)?'Pending':'Unavailable')+
+        '</strong><small>'+km.size+' of 7 daily summaries</small></div><div><b>GPS routes saved</b><strong>'+
+        (Array.isArray(gpsDays)?gps.size+' of 7':'Unavailable')+'</strong><small>Travel Detail CSV · KML backup</small></div></div>'+
+        '<p><small>Falcon includes all travel in the window, including other trips. Google estimates below compare matched deliveries only. Private through 31 Dec UAE.</small></p>';
       const lines=Array.from({length:7},(_,i)=>{
         const d='2026-12-'+(20+i),r=rows.find(x=>x.service_day===d);
         const late=Date.parse(asOf)>Date.parse(d+'T10:15:00+04:00')+(r?.phase==='review'||r?.state==='ready'?86400000:0);
@@ -385,18 +400,24 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         const status=({failed:'Run failed',complete:'Compared',skipped:r?.phase==='review'?'Fewer than two matched':'Needs 2–25 eligible pins'})[r?.state]||
           (late?'Run missing':!r?'Scheduled':r.state==='ready'?'Awaiting deliveries':'Processing');
         const head='<b>'+(20+i)+' Dec</b> · '+status;
-        if(!r)return '<p>'+head+'</p>';
+        const due=Date.parse(d+'T10:15:00+04:00')+86400000;
+        const waiting=Date.parse(asOf)<due?'pending':Date.parse(asOf)<due+405*60000?'awaiting report':'missing';
+        const distance=km.has(d)?daily(km.get(d)):Array.isArray(mileage)?waiting:'unavailable';
+        const route=gps.has(d)?'saved':!Array.isArray(gpsDays)?'unavailable':
+          r?.state==='skipped'||r?.state==='failed'?'no comparison':waiting;
+        const legend=expired?'':'<small style="display:block;margin:4px 0;font-weight:500;color:#38644c">Falcon · '+distance+' · GPS '+route+'</small>';
+        if(!r)return '<p>'+head+legend+'</p>';
         const paired=r.state==='complete';
-        return '<details><summary>'+head+(paired?' · '+(p.actualMinutes===p.plannedMinutes?'Same drive time':difference(p.actualMinutes-p.plannedMinutes,'min')):'')+'</summary>'+
+        return '<details><summary>'+head+(paired?' · '+(p.actualMinutes===p.plannedMinutes?'Same drive time':difference(p.actualMinutes-p.plannedMinutes,'min')):'')+legend+'</summary>'+
           (p.planned!=null?'<p>'+esc(p.planned)+' eligible of '+esc(p.assigned)+' assigned · '+esc(p.estimated)+' estimated pins</p>':'')+
           (p.matched!=null?'<p>'+esc(p.matched)+' matched · '+esc(p.missed)+' unconfirmed · '+esc(p.extra)+' other deliveries</p>':'')+
-          (paired?'<div class="metrics"><div><b>Actual order</b><p>'+cost(p.actualMinutes,p.actualMeters)+'</p></div><div><b>Morning plan</b><p>'+cost(p.plannedMinutes,p.plannedMeters)+'</p></div></div>'+
+          (paired?'<div class="metrics"><div><b>Actual order · estimate</b><p>'+cost(p.actualMinutes,p.actualMeters)+'</p></div><div><b>Morning plan · estimate</b><p>'+cost(p.plannedMinutes,p.plannedMeters)+'</p></div></div>'+
           '<p>Matched stops numbered in plan order. Aravind confirmed them in this order</p><b>'+esc(p.order.join(' → '))+'</b>'+
           '<p>'+esc(p.span)+' min between first and last matched confirmations, including stops. Traffic replay for '+date(p.replay)+'.</p>'+
           '<button type="button" class="map-day" data-day="'+d+'">Show street map</button> <small>One Google map load</small><div class="trial-geo"></div>':'')+
           '<small>'+esc(p.calls||0)+' Google Routes requests recorded</small></details>';
       }).join('');
-      out.innerHTML=total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
+      out.innerHTML=measured+total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
         '<small>Checked '+esc(fmt(asOf))+' · Final review 27 Dec at 10 AM · Google Maps</small><hr>';
       for(const b of out.querySelectorAll('.map-day'))b.onclick=()=>openTrialMap(b);
       btn.textContent='Refresh results';
@@ -436,7 +457,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       box.innerHTML='<div class="road-shell"><div class="road-key"><span><i></i><strong class="actualLabel">Confirmation order</strong></span><span><i></i>Morning plan</span><span><b>W</b> Ajman</span></div>'+
         '<small>'+(traces[1].road?'Orange shows the original 10 AM forecast for all planned stops.':'Orange connects matched stops in plan order. Road forecast unavailable.')+' Numbers refer to matched deliveries only.</small>'+
         '<div class="row"><button type="button" class="load-kml">Save Falcon KML</button><input type="file" accept=".kml" hidden></div>'+
-        '<small>Falcon → A-75699 → Playback → '+date(b.dataset.day)+' → Download KML. Use the 10 AM–10 PM export. The route is saved privately in Supabase through 31 Dec.</small>'+
+        '<small class="backupHint">CSV imports automatically. KML backup only · Falcon → A-75699 → Playback → '+date(b.dataset.day)+' → Download KML. Use the 10 AM–10 PM export. The route is saved privately in Supabase through 31 Dec.</small>'+
         '<p role="status" class="fixInfo"></p><p role="alert" class="warn"></p>'+
         '<div class="view-modes"><button data-layer="both">Both</button><button data-layer="0">Actual</button><button data-layer="1">Plan</button><button class="fit">Fit</button><button class="close">Close</button></div>'+
         '<slot name="trial-street"></slot><p class="selection" aria-live="polite"></p></div>';
@@ -465,7 +486,10 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       save.onclick=()=>file.click();
       function displaySaved(track){
         applyTrack(track);
-        q('.fixInfo').textContent='Saved privately until 1 Jan UAE · '+track.note;
+        q('.backupHint').hidden=true;
+        q('.actualLabel').textContent=track.csv?'Falcon GPS · CSV':'Falcon GPS · KML';
+        q('.fixInfo').textContent='Saved privately until 1 Jan UAE · '+track.n+' plotted positions · near '+track.near+
+          ' of '+points.length+' stops · '+track.gaps+' gaps omitted. Lines connect recorded positions and may miss turns. Mileage comes from Falcon’s daily summary.';
         save.hidden=true;
       }
       file.onchange=async()=>{
