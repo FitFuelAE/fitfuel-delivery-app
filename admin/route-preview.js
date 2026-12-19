@@ -72,9 +72,18 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 .road-caption small{font-size:11px}.road-info div{font-size:13px}
 .road-lookup select{width:100%}.road-dialog{padding:12px}}
 
+#past .past-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}
+.past-tabs button{padding:10px 3px}.past-tabs small{display:block;color:inherit;font-size:12px;font-weight:400}
+.past-delta{margin-top:12px;font-weight:650}.gpsReadout{padding:12px 14px;background:#eef3fc;border-radius:12px;margin:12px 0;color:#264675;font-size:14px}
+#past .road-tools{margin-top:12px}#pastStatus{max-width:100%}#past .road-key{margin-bottom:6px}
+@media(max-width:580px){#past .past-tabs{grid-template-columns:1fr 1fr}#past .metrics{font-size:13px}}
 </style><div id="daily">
 <div id="top"><div class="row"><h1>Aravind’s route</h1><span class="pill">Preview only</span></div>
 <p id="stamp"></p></div>
+<section id="past" aria-label="Historical comparison">
+<div class="row"><div><h2>15–18 Dec · Route replay</h2><small>A-75699 · Compare confirmed stops with an optimized order</small></div>
+<button type="button" class="primary" id="loadPast">View replay</button></div>
+<div id="pastDays"><small>Owner preview · Up to two Google Routes requests per eligible day on first use. Results expire 1 January.</small></div></section>
 <section aria-label="Trial results">
 <div class="row"><div><h2>Seven-day trial</h2><small>20–26 Dec 2026 · 10 AM UAE</small></div>
 <button id="loadTrial" type="button">View results</button></div>
@@ -94,7 +103,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
   let active=null, releaseMap, releaseTrialMap;
   function cleanMap(){releaseMap?.();releaseMap=null}
   const lifecycle=new MutationObserver(()=>{
-    if(!host.isConnected){cleanMap();releaseTrialMap?.();lifecycle.disconnect()}
+    if(!host.isConnected){cleanMap();releaseTrialMap?.();disposeHistory();lifecycle.disconnect()}
   });
   lifecycle.observe(document.getElementById('root'),{childList:true});
   const fmt=(d,showTime=true)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dubai',day:'numeric',month:'short',year:'numeric',...(showTime?{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}:{})}).format(new Date(d));
@@ -116,6 +125,173 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     $('refresh').textContent='Load preview';
   }
   reset();
+  // A read-only replay. Files and parsed tracks live only in this mounted view.
+  const historyRoot=$('pastDays'),historyLoader=$('loadPast');
+  const replays=new Map(),tracks=new Map(),views=new Map();
+  const historyEnd=Date.parse('2027-01-01T00:00:00+04:00');
+  if(Date.now()>=historyEnd)$('past').hidden=true;
+  function disposeHistory(){
+    for(const {map,canvas} of views.values()){map.dispose();canvas.remove()}
+    views.clear();tracks.clear();replays.clear();
+  }
+  const histColor=['#2554bb','#bd460b'];
+  const km=m=>(m/1000).toFixed(1)+' km';
+  const diff=(n,unit)=>n===0?'Same '+(unit==='min'?'time':'distance'):Math.abs(n)+' '+unit+(n>0?' less':' more');
+  const historyXY=({lat,lng})=>[(lng-55)*111.32*Math.cos(25.25*Math.PI/180),(26-lat)*111.32];
+  function daySummary(p){
+    if(!p.count&&p.date==='2026-12-18')return '<p><b>Swiftbox deliveries</b> · No Aravind delivery confirmations. Vehicle movement only, excluded from route savings.</p>';
+    if(p.state!=='complete')return '<p>'+esc(p.reason||'Comparison unavailable').replaceAll('_',' ')+' · Excluded from totals</p>';
+    return '<div class="metrics"><div><b>Confirmation order</b><strong>'+duration(p.actualMinutes)+'</strong>'+km(p.actualMeters)+'</div>'+
+      '<div><b>Optimized order</b><strong>'+duration(p.plannedMinutes)+'</strong>'+km(p.plannedMeters)+'</div></div>'+
+      '<p class="past-delta">'+diff(p.actualMinutes-p.plannedMinutes,'min')+' driving · '+diff(Number(((p.actualMeters-p.plannedMeters)/1000).toFixed(1)),'km')+'</p>'+
+      '<p><b>Optimized sequence</b> · Original stop numbers<br>'+p.order.map(esc).join(' → ')+'</p>'+
+      '<small>Same '+p.count+' deliveries, Ajman round trip. Both use the '+date(p.replay)+' traffic forecast at 10:05 AM UAE. Historical traffic is unavailable.</small>';
+  }
+  function updateTrack(p){
+    const section=$('past-'+p.date),track=tracks.get(p.date),v=views.get(p.date);
+    section.querySelector('.gpsReadout').textContent=track?
+      'Falcon · '+track.distance+' · '+track.running+' running (h:mm) · '+track.n+' plotted positions'+(p.count?' · near '+track.near+' of '+p.count+' stops':'')+
+      (track.gaps?' · '+track.gaps+' gaps omitted':'')+'. Full playback window, including other travel. No individual point times.':
+      'No Falcon file loaded. Select the original A-75699 playback KML for this date.';
+    section.querySelector('.past-key').textContent=track?'Falcon GPS':'Confirmation order · estimated roads';
+    section.querySelector('.clearTrack').hidden=!track;
+    section.querySelector('.past-map').hidden=!(p.state==='complete'||track);
+    $('hbtn-'+p.date).querySelector('small').textContent=(p.count?p.count+' stops':'Swiftbox')+(track?' · GPS':'');
+    if(v){
+      if(p.state!=='complete'){
+        v.map.dispose();v.canvas.remove();views.delete(p.date);
+        section.querySelector('.past-tools').hidden=true;
+        section.querySelector('.past-map').disabled=false;
+        section.querySelector('.past-map').textContent='View GPS map';
+        if(track)showHistoryMap(p);
+      }else{
+        v.map.replaceActual(track?.segments.map(s=>s.map(historyXY))||null);
+        section.querySelector('[data-show="both"]').click();
+      }
+    }
+  }
+  async function showHistoryMap(p){
+    const section=$('past-'+p.date),btn=section.querySelector('.past-map'),paired=p.state==='complete';
+    if(views.has(p.date)){views.get(p.date).map.fit();return}
+    if(btn.disabled)return;
+    btn.disabled=true;btn.textContent='Loading street map…';
+    let canvas;
+    try{
+      const maps=await loadStreets();
+      if(!host.isConnected)return;
+      const track=tracks.get(p.date);
+      if(!paired&&!track)throw Error();
+      const details=paired?p.points.map((_,i)=>({order:[i,p.order.indexOf(i+1)]})):[];
+      const traces=paired?[p.points,p.order.map(n=>p.points[n-1])].map((stops,k)=>{
+        const roads=k?p.plannedRoads:p.actualRoads;
+        if(!roads?.length)throw Error();
+        return {stops:stops.map(historyXY),legs:roads.map(decodeRoad)};
+      }):[{stops:[],legs:[[historyXY(track.segments[0][0])]]}];
+      canvas=document.createElement('div');
+      canvas.slot='street-'+p.date;
+      canvas.style.cssText='width:100%;height:clamp(340px,56vh,650px);border-radius:12px;overflow:hidden';
+      const tools=section.querySelector('.past-tools');
+      tools.hidden=false;host.append(canvas);
+      const note=tools.querySelector('.past-stop');
+      let selected=0,mode=paired?'both':'0';
+      const map=streetView(maps,canvas,traces,details,histColor,i=>{selected=i;refresh()},true);
+      views.set(p.date,{map,canvas});
+      function refresh(){
+        map.update(mode,selected);
+        for(const el of tools.querySelectorAll('[data-show]'))el.setAttribute('aria-pressed',String(el.dataset.show===mode));
+        if(paired)note.textContent='Confirmed stop '+(selected+1)+' at '+fmt(p.times[selected]).slice(-5)+' · Optimized stop '+(details[selected].order[1]+1);
+      }
+      for(const el of tools.querySelectorAll('[data-show]'))el.onclick=()=>{mode=el.dataset.show;refresh()};
+      if(track)map.replaceActual(track.segments.map(s=>s.map(historyXY)));
+      refresh();btn.textContent='Fit map';btn.disabled=false;
+    }catch{
+      canvas?.remove();section.querySelector('.past-tools').hidden=true;
+      btn.disabled=false;btn.textContent='Map unavailable · Retry';
+    }
+  }
+  function chooseHistory(d){
+    for(const [date,p] of replays){
+      const on=date===d;
+      $('past-'+date).hidden=!on;
+      $('hbtn-'+date).setAttribute('aria-pressed',String(on));
+      if(on&&views.has(date))requestAnimationFrame(()=>views.get(date)?.map.fit());
+    }
+  }
+  function buildHistory(days){
+    if(!Array.isArray(days)||days.length!==4||days.some((p,i)=>p.date!=='2026-12-'+(15+i)))throw Error();
+    const done=days.filter(p=>p.state==='complete');
+    for(const p of done)if(!p.count||p.order.length!==p.count||p.points.length!==p.count||p.times.length!==p.count||
+      new Set(p.order).size!==p.count||!p.order.every(n=>Number.isInteger(n)&&n>=1&&n<=p.count)||
+      ![p.actualMinutes,p.plannedMinutes,p.actualMeters,p.plannedMeters].every(Number.isFinite))throw Error();
+    disposeHistory();
+    const sum=k=>done.reduce((a,p)=>a+p[k],0);
+    const gains=sum('actualMinutes')-sum('plannedMinutes'),delta=sum('actualMeters')-sum('plannedMeters');
+    historyRoot.innerHTML=(done.length?'<div class="result"><b>'+diff(gains,'min')+' estimated driving · '+diff(Number((delta/1000).toFixed(1)),'km')+'</b><small>'+
+      done.length+' delivery days · '+sum('count')+' stops · '+duration(sum('actualMinutes'))+' → '+duration(sum('plannedMinutes'))+' · '+km(sum('actualMeters'))+' → '+km(sum('plannedMeters'))+'</small></div>':'')+
+      '<div class="row"><button id="pastImport">Load Falcon files</button><input type="file" multiple hidden id="pastFiles" accept=".kml"><small id="pastStatus" role="status">Choose up to four original KML files. They stay in this tab.</small></div>'+
+      '<nav aria-label="Replay dates" class="past-tabs">'+days.map(p=>'<button id="hbtn-'+p.date+'">'+date(p.date).slice(0,6)+'<small></small></button>').join('')+'</nav>'+
+      days.map(p=>'<div hidden id="past-'+p.date+'">'+daySummary(p)+
+      '<div class="gpsReadout"></div><div class="row"><button class="past-map">'+(p.state==='complete'?'Show comparison map':'View GPS map')+'</button><button hidden class="clearTrack">Clear GPS</button><small>One Google map load per opened date</small></div>'+
+      '<div hidden class="road-shell past-tools"><div class="road-key"><span><i></i><strong class="past-key"></strong></span>'+(p.state==='complete'?'<span><i></i>Optimized</span><span>W · Ajman</span>':'')+'</div>'+
+      '<slot name="street-'+p.date+'"></slot><div class="road-tools">'+(p.state==='complete'?'<div class="view-modes"><button data-show="both">Both</button><button data-show="0">Recorded order</button><button data-show="1">Optimized</button></div>':'')+'<small class="past-stop"></small></div><small>Google Maps · Blue GPS lines join recorded positions and may miss turns. Time and distance savings compare two Google forecasts only.</small></div></div>').join('');
+    for(const p of days){
+      replays.set(p.date,p);
+      $('hbtn-'+p.date).onclick=()=>chooseHistory(p.date);
+      const s=$('past-'+p.date);
+      s.querySelector('.past-map').onclick=()=>showHistoryMap(p);
+      s.querySelector('.clearTrack').onclick=()=>{tracks.delete(p.date);updateTrack(p);$('pastStatus').textContent=tracks.size+' files loaded'};
+      updateTrack(p);
+    }
+    chooseHistory(done[0]?.date||days[0].date);
+    $('pastImport').onclick=()=>$('pastFiles').click();
+    $('pastFiles').onchange=async()=>{
+      const input=$('pastFiles'),files=Array.from(input.files);input.value='';
+      if(!files.length)return;
+      const status=$('pastStatus');
+      try{
+        if(files.length>4)throw Error('Choose up to four playback files.');
+        const batch=new Map();
+        for(const f of files){
+          const m=/^a_75699_(1[5-8])_12_2026_(\d\d)_(\d\d)_(\d\d)_(am|pm)_to_\1_12_2026_(\d\d)_(\d\d)_(\d\d)_(am|pm)(?: \(\d+\))?\.kml$/i.exec(f.name);
+          if(!m||f.size>12000000)throw Error('Choose original 15–18 Dec A-75699 playback KML files under 12 MB.');
+          const d='2026-12-'+m[1],p=replays.get(d);
+          if(batch.has(d))throw Error('Choose a single file per day.');
+          const sec=i=>(Number(m[i])%12+(m[i+3].toLowerCase()==='pm'?12:0))*3600+Number(m[i+1])*60+Number(m[i+2]);
+          if(sec(2)<36000||sec(6)>79200||sec(2)>=sec(6))throw Error('Choose the 10 AM to 10 PM export.');
+          const xml=await f.text(),groups=readFalconKml(xml,f.name);
+          const doc=new DOMParser().parseFromString(xml,'application/xml');
+          if(doc.getElementsByTagNameNS('*','name')[0]?.textContent.trim()!=='A-75699')throw Error('Vehicle mismatch.');
+          const data=Array.from(doc.getElementsByTagNameNS('*','Data'));
+          const field=n=>data.find(v=>v.getAttribute('name')===n)?.textContent.trim()||'';
+          const dist=field('Distance'),run=field('Running');
+          if(!/^\d+(\.\d+)? km$/.test(dist)||!/^\d\d:\d\d$/.test(run)||!data.some(v=>/^(Depart|Reached) Time$/.test(v.getAttribute('name'))&&v.textContent.trim().startsWith(m[1]+'-12-2026'))||
+            data.some(v=>/^(Depart|Reached) Time$/.test(v.getAttribute('name'))&&v.textContent.trim()!=='--'&&!v.textContent.trim().startsWith(m[1]+'-12-2026')))throw Error('Check the vehicle and dates in the Falcon export.');
+          const t=Date.parse(d+'T00:00:00+04:00'),track=falconTrack(groups,t+36000000,t+79200000,p.points||[],true);
+          if(!track)throw Error('No reliable GPS match for '+date(d)+'. Check the file.');
+          batch.set(d,{...track,distance:dist,running:run});
+        }
+        for(const [d,track] of batch){tracks.set(d,track);updateTrack(replays.get(d))}
+        status.textContent=tracks.size+' of 4 files loaded · This tab only';
+        if(batch.size===1)chooseHistory(batch.keys().next().value);
+      }catch(e){status.textContent=e.message||'Could not read playback.'}
+    };
+  }
+  historyLoader.onclick=async()=>{
+    historyLoader.disabled=true;
+    historyRoot.textContent='Reading delivery confirmations and comparing routes…';
+    try{
+      const r=await fetch(new URL('aravind-route-preview?trial=history',api),{method:'POST',headers:{Authorization:'Bearer '+token},
+        cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(85000)});
+      if(!host.isConnected)return;
+      if(r.status===401){logout();return}
+      if(!r.ok)throw Error();
+      const a=await r.json();
+      if(!host.isConnected||!a.previewOnly)throw Error();
+      buildHistory(a.days);historyLoader.hidden=true;
+    }catch{historyRoot.textContent='Replay unavailable. Retry after the first comparison finishes.'}
+    finally{historyLoader.disabled=false}
+  };
+
   $('loadTrial').onclick=async()=>{
     releaseTrialMap?.();
     const btn=$('loadTrial'),out=$('trial');
@@ -648,6 +824,7 @@ function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
       this.badges=[-1,...details.keys()].map(i=>{
         const el=document.createElement(i<0?'div':'button');
         el.style.cssText='position:absolute;display:flex;transform:translate(-50%,-50%);border-radius:20px;border:2px solid white;background:#163f32;box-shadow:0 1px 6px #18243788;overflow:hidden;color:white;font:bold 12px/24px system-ui;padding:0;cursor:pointer';
+        if(i<0&&!details.length)el.hidden=true;
         if(i<0){el.textContent='W';el.title='Ajman warehouse';el.style.padding='0 7px'}
         else{el.type='button';el.onclick=()=>onSelect(i)}
         maps.OverlayView.preventMapHitsAndGesturesFrom(el);
@@ -676,7 +853,7 @@ function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
       const occupied=[];
       this.badges?.forEach((el,j)=>{
         const p=projection.fromLatLngToDivPixel(new maps.LatLng(position(j-1)));
-        if(!p)return;
+        if(!p||!details.length){el.style.display="none";return}
         let y=p.y;
         for(let n=1;n<=52&&occupied.some(([a,b])=>Math.abs(p.x-a)<(layers.length===2?54:30)&&Math.abs(y-b)<30);n++){
           y=p.y+Math.ceil(n/2)*(n%2?-31:31);
@@ -773,5 +950,5 @@ function falconTrack(groups,from,to,pins,local){
   const note=(local?'KML':'Two-minute samples')+' · '+n+' plotted fixes · '+kmSeen.toFixed(1)+' km along plotted segments · near '+near.size+' of '+pins.length+' matched pins. '+
     (unverified?'File times unverified. ':'')+(gaps?gaps+' gaps omitted. ':'')+
     'GPS lines join recorded positions. They can miss turns. The trial totals still use traffic estimates.';
-  return {segments,note,unverified};
+  return {segments,note,unverified,near:near.size,n,gaps};
 }
