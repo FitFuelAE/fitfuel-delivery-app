@@ -80,6 +80,10 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 </style><div id="daily">
 <div id="top"><div class="row"><h1>Aravind’s route</h1><span class="pill">Preview only</span></div>
 <p id="stamp"></p></div>
+<section id="replay19" aria-label="19 December comparison">
+<div class="row"><div><h2>19 Dec · Delivery comparison</h2><small>A-75699 · Separate from the seven-day trial</small></div>
+<button type="button" class="primary" id="load19">View 19 Dec</button></div>
+<div id="past-2026-12-19" role="status"><small>Owner replay · Up to two Google Routes requests on first use. Available through 31 Dec.</small></div></section>
 <section id="past" aria-label="Historical comparison">
 <div class="row"><div><h2>15–18 Dec · Route replay</h2><small>A-75699 · Compare confirmed stops with an optimized order</small></div>
 <button type="button" class="primary" id="loadPast">View replay</button></div>
@@ -272,7 +276,10 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     for(const p of done)if(!p.count||p.order.length!==p.count||p.points.length!==p.count||p.times.length!==p.count||
       new Set(p.order).size!==p.count||!p.order.every(n=>Number.isInteger(n)&&n>=1&&n<=p.count)||
       ![p.actualMinutes,p.plannedMinutes,p.actualMeters,p.plannedMeters].every(Number.isFinite))throw Error();
+    const separate=views.get('2026-12-19');
+    views.delete('2026-12-19');
     disposeHistory();
+    if(separate)views.set('2026-12-19',separate);
     const sum=k=>done.reduce((a,p)=>a+p[k],0);
     const gains=sum('actualMinutes')-sum('plannedMinutes'),delta=sum('actualMeters')-sum('plannedMeters');
     historyRoot.innerHTML=(done.length?'<div class="result"><b>'+diff(gains,'min')+' estimated driving · '+diff(Number((delta/1000).toFixed(1)),'km')+'</b><small>'+
@@ -356,6 +363,40 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       buildHistory(a.days);historyLoader.hidden=true;
     }catch{historyRoot.textContent='Replay unavailable. Retry after the first comparison finishes.'}
     finally{historyLoader.disabled=false}
+  };
+
+  const oneDay=$('load19');
+  if(Date.now()>=historyEnd)$('replay19').hidden=true;
+  oneDay.onclick=async()=>{
+    const target=$('past-2026-12-19');
+    oneDay.disabled=true;
+    target.textContent='Checking delivery confirmations…';
+    try{
+      const r=await fetch(new URL('aravind-route-preview?trial=replay19',api),{
+        method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store',
+        redirect:'error',credentials:'omit',signal:AbortSignal.timeout(45000)
+      });
+      if(!host.isConnected)return;
+      if(r.status===401){logout();return}
+      if(!r.ok)throw Error();
+      const {previewOnly,day:p,falcon}=await r.json();
+      if(!previewOnly||p?.date!=='2026-12-19')throw Error();
+      if(p.state!=='complete'){target.textContent='Comparison unavailable · '+String(p.reason||'recheck later').replaceAll('_',' ');return}
+      if(!p.count||p.times.length!==p.count||p.points.length!==p.count||p.order.length!==p.count||new Set(p.order).size!==p.count||
+        !p.order.every(i=>Number.isInteger(i)&&i>0&&i<=p.count)||
+        ![p.actualMinutes,p.plannedMinutes,p.actualMeters,p.plannedMeters,falcon.meters].every(Number.isFinite))throw Error();
+      const time=t=>fmt(t).slice(-5);
+      target.innerHTML='<div class="gpsReadout"><b>Falcon · '+(falcon.meters/1000).toFixed(2)+' km · '+esc(falcon.running)+' running</b>'+
+        '<br>Travel Summary · 10:00–'+esc(time(p.times.at(-1)))+' UAE · Ends at the final delivery. Excludes the drive home.<br>'+p.count+' confirmed deliveries · '+esc(time(p.times[0]))+'–'+esc(time(p.times.at(-1)))+' UAE</div>'+
+        '<h3>Google estimates · Same '+p.count+' stops</h3>'+daySummary(p)+
+        '<p><small>Driving time excludes time at stops. Both estimates include a return to the warehouse. Only the order of the stops changes. The blue line estimates roads between confirmations. It does not show the Falcon GPS track.</small></p>'+
+        '<button type="button" class="past-map">Show comparison map</button>'+
+        '<div hidden class="road-shell past-tools"><div class="road-key"><span><i></i>Confirmed order · estimated roads</span><span><i></i>Optimized order</span><span>W · Ajman</span></div>'+
+        '<slot name="street-2026-12-19"></slot><div class="road-tools"><div class="view-modes"><button data-show="both">Both</button><button data-show="0">Confirmed order</button><button data-show="1">Optimized</button></div><small class="past-stop"></small></div></div>';
+      target.querySelector('.past-map').onclick=()=>showHistoryMap(p);
+      oneDay.hidden=true;
+    }catch{target.textContent='Unable to load the 19 December comparison. Please retry.'}
+    finally{oneDay.disabled=false}
   };
 
   function silentPanel(items,asOf){
