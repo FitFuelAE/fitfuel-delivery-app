@@ -14,7 +14,7 @@ button.primary,button[aria-pressed=true]{background:#163f32;color:white;border-c
 section,article,.card{padding:23px;background:#fff;border-radius:17px;border:1px solid #dde4dc;margin:15px 0}
 .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:#396e56;margin-bottom:14px}
 #top{margin:18px 0 14px}.warn{color:#93451b}.notice{padding:15px;background:#fff3d6;border-radius:12px;color:#80411b;margin:12px 0;font-size:14px}
-#feedback:empty{display:none}#feedback:not(:empty){padding:14px;margin:10px 0;background:#fff2dd;border-radius:12px;color:#80411b}
+.silent{background:#f6faf7;padding:14px;overflow-wrap:anywhere}.silent ul{padding-left:20px}.silent h3{margin:0}.silent p{margin:10px 0 5px}.silent details{margin:10px 0}#feedback:empty{display:none}#feedback:not(:empty){padding:14px;margin:10px 0;background:#fff2dd;border-radius:12px;color:#80411b}
 nav{justify-content:flex-start;margin:18px 0 12px;gap:7px}nav button{font-size:14px}
 .stats,.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .stats{margin-top:16px}td{overflow-wrap:anywhere}td span{display:inline-block;max-width:100px}
@@ -88,7 +88,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 <div class="row"><div><h2>Seven-day trial</h2><small>20–26 Dec 2026 · 10 AM UAE</small></div>
 <button id="loadTrial" type="button">View results</button></div>
 <p><b>Falcon · A-75699</b> &nbsp; GPS route and daily mileage for 10 AM–10 PM UAE. Check results after 10:15 AM the next day.</p>
-<div id="trial" role="status"></div>
+<small>View results for silent traffic checks. Aravind receives no route changes.</small><div id="trial" role="status"></div>
 <small>Compares the morning plan with confirmed deliveries the next morning. Viewing saved results uses no Google requests.</small></section>
 <div class="controls"><label for="day">Warehouse orders due by</label>
 <select id="day"><option value="today">Today</option><option value="tomorrow">Tomorrow</option></select>
@@ -358,6 +358,39 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     finally{historyLoader.disabled=false}
   };
 
+  function silentPanel(items,asOf){
+    if(Date.parse(asOf)>=historyEnd)return '';
+    if(!Array.isArray(items))return '<p class="warn">Traffic checks unavailable. Refresh to retry.</p>';
+    const runs=items.filter(x=>x.state==='compared');
+    const flagged=runs.filter(x=>x.report?.flag);
+    const calls=items.reduce((s,x)=>s+Number(x.calls||0),0);
+    const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    const when=x=>esc(x.service_day.slice(-2))+' Dec · '+esc(clock(x.minute));
+    const show=x=>{
+      const p=x.report||{};
+      const label=when(x)+' · '+(x.reason==='timer'?'15-minute check':'After delivery');
+      if(x.state!=='compared'){
+        const late=Date.parse(asOf)>Date.parse(x.service_day+'T00:00:00+04:00')+(x.minute+3)*60000;
+        const status=x.state==='skipped'?'No eligible comparison':x.state==='failed'||late?'Check incomplete':'Checking…';
+        return '<li>'+label+' · '+status+'</li>';
+      }
+      return '<li><b>'+label+'</b> · '+esc(p.base.length)+' left · '+
+        (p.flag?'<span class="pill">Potential saving · '+esc(p.saved)+' min</span>':'Keep current order')+
+        '<br><small>From morning stop '+esc(p.origin)+' · confirmed '+esc(p.minutesAgo)+' min earlier · remaining drive back to Ajman included</small>'+
+        '<br>Morning order · '+esc(p.original)+' min · '+esc(p.base.join(' → '))+
+        '<br>Updated order · '+esc(p.revised)+' min · '+esc(p.order.join(' → '))+'</li>';
+    };
+    const groups=[...new Set(items.map(x=>x.service_day))].map(d=>{
+      const dayRows=items.filter(x=>x.service_day===d);
+      return '<details><summary>'+esc(d.slice(-2))+' Dec · '+dayRows.length+' checks · '+dayRows.filter(x=>x.report?.flag).length+' flagged</summary><ul>'+dayRows.map(show).join('')+'</ul></details>';
+    }).join('');
+    return '<article class="silent"><div class="row"><h3>Traffic checks</h3><span class="pill">Preview only · Driver alerts off</span></div>'+
+      '<p><b>'+runs.length+' comparisons · '+flagged.length+' over 10 min</b> · '+esc(calls)+' extra Google Routes requests recorded</p>'+
+      '<small>20–26 Dec · 10 AM–10 PM UAE. After a matched delivery and every 15 minutes while at least two morning stops remain, compare from the last confirmed stop. The vehicle may have moved. Stop numbers follow the morning plan.</small>'+
+      (items.length?'<p>Latest check</p><ul>'+show(items[0])+'</ul>'+groups:'<p>Waiting for the first eligible delivery.</p>')+
+      '<small>Each check is a separate estimate. Savings overlap and are excluded from trial totals. Refresh results to see new checks.</small></article>';
+  }
+
   $('loadTrial').onclick=async()=>{
     releaseTrialMap?.();
     const btn=$('loadTrial'),out=$('trial');
@@ -370,7 +403,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       if(!host.isConnected)return;
       if(r.status===401){logout();return}
       if(!r.ok)throw Error();
-      const {rows,asOf,previewOnly,mileage,gpsDays}=await r.json();
+      const {rows,asOf,previewOnly,mileage,gpsDays,checks}=await r.json();
       if(!host.isConnected||!previewOnly||!Array.isArray(rows))throw Error();
       const done=rows.filter(r=>r.state==='complete').map(r=>r.report);
       const sum=k=>done.reduce((n,r)=>n+r[k],0);
@@ -417,7 +450,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
           '<button type="button" class="map-day" data-day="'+d+'">Show street map</button> <small>One Google map load</small><div class="trial-geo"></div>':'')+
           '<small>'+esc(p.calls||0)+' Google Routes requests recorded</small></details>';
       }).join('');
-      out.innerHTML=measured+total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
+      out.innerHTML=measured+silentPanel(checks,asOf)+total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
         '<small>Checked '+esc(fmt(asOf))+' · Final review 27 Dec at 10 AM · Google Maps</small><hr>';
       for(const b of out.querySelectorAll('.map-day'))b.onclick=()=>openTrialMap(b);
       btn.textContent='Refresh results';
