@@ -72,7 +72,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 .road-caption small{font-size:11px}.road-info div{font-size:13px}
 .road-lookup select{width:100%}.road-dialog{padding:12px}}
 
-#past .past-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}
+#replay19 .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#replay19 .road-tools{margin-top:12px}#past .past-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0}
 .past-tabs button{padding:10px 3px}.past-tabs small{display:block;color:inherit;font-size:12px;font-weight:400}
 .past-delta{margin-top:12px;font-weight:650}.gpsReadout{padding:12px 14px;background:#eef3fc;border-radius:12px;margin:12px 0;color:#264675;font-size:14px}
 #past .road-tools{margin-top:12px}#pastStatus{max-width:100%}#past .road-key{margin-bottom:6px}
@@ -83,7 +83,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 <section id="replay19" aria-label="19 December comparison">
 <div class="row"><div><h2>19 Dec · Delivery comparison</h2><small>A-75699 · Separate from the seven-day trial</small></div>
 <button type="button" class="primary" id="load19">View 19 Dec</button></div>
-<div id="past-2026-12-19" role="status"><small>Owner replay · Up to two Google Routes requests on first use. Available through 31 Dec.</small></div></section>
+<div id="past-2026-12-19" role="status"><small>Falcon GPS and saved Google comparison · Available through 31 Dec.</small></div></section>
 <section id="past" aria-label="Historical comparison">
 <div class="row"><div><h2>15–18 Dec · Route replay</h2><small>A-75699 · Compare confirmed stops with an optimized order</small></div>
 <button type="button" class="primary" id="loadPast">View replay</button></div>
@@ -223,7 +223,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       }
     }
   }
-  async function showHistoryMap(p){
+  async function showHistoryMap(p,recorded=null){
     const section=$('past-'+p.date),btn=section.querySelector('.past-map'),paired=p.state==='complete';
     if(views.has(p.date)){views.get(p.date).map.fit();return}
     if(btn.disabled)return;
@@ -232,7 +232,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     try{
       const maps=await loadStreets();
       if(!host.isConnected)return;
-      const track=tracks.get(p.date);
+      const track=recorded||tracks.get(p.date);
       if(!paired&&!track)throw Error();
       const details=paired?p.points.map((_,i)=>({order:[i,p.order.indexOf(i+1)]})):[];
       const traces=paired?[p.points,p.order.map(n=>p.points[n-1])].map((stops,k)=>{
@@ -379,21 +379,56 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       if(!host.isConnected)return;
       if(r.status===401){logout();return}
       if(!r.ok)throw Error();
-      const {previewOnly,day:p,falcon}=await r.json();
+      const {previewOnly,day:p,falcon,fixes}=await r.json();
       if(!previewOnly||p?.date!=='2026-12-19')throw Error();
       if(p.state!=='complete'){target.textContent='Comparison unavailable · '+String(p.reason||'recheck later').replaceAll('_',' ');return}
       if(!p.count||p.times.length!==p.count||p.points.length!==p.count||p.order.length!==p.count||new Set(p.order).size!==p.count||
         !p.order.every(i=>Number.isInteger(i)&&i>0&&i<=p.count)||
         ![p.actualMinutes,p.plannedMinutes,p.actualMeters,p.plannedMeters,falcon.meters].every(Number.isFinite))throw Error();
       const time=t=>fmt(t).slice(-5);
+      const trace=fixes ? falconTrack([fixes],Date.parse(p.date+'T10:00:00+04:00'),p.times.at(-1),p.points,false) : null;
+      if(fixes&&!trace)throw Error();
+      const clock=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(t);
+      const blue=trace?'Falcon GPS':'Confirmed order · estimated roads';
+      const gpsInfo=trace
+        ? '<div class="gpsReadout"><b>Falcon GPS · '+fixes.length+' readings · '+clock(fixes[0][0])+'–'+clock(fixes.at(-1)[0])+' UAE</b><br>'+
+          'Blue follows A-75699 up to the last GPS reading. Orange includes Google’s return to Ajman. <br>'+
+          'GPS readings within 550 m of '+trace.near+' of '+p.count+' delivery pins. Breaks in blue indicate missing or unreliable readings. Lines between readings may miss turns.</div>'
+        : '<p>GPS pending. Blue currently estimates roads between confirmations.</p><button class="gps-save">Save verified Falcon trace</button><input type="file" hidden class="gps-file" accept=".json"><small class="gps-state" role="status"></small>';
       target.innerHTML='<div class="gpsReadout"><b>Falcon · '+(falcon.meters/1000).toFixed(2)+' km · '+esc(falcon.running)+' running</b>'+
         '<br>Travel Summary · 10:00–'+esc(time(p.times.at(-1)))+' UAE · Ends at the final delivery. Excludes the drive home.<br>'+p.count+' confirmed deliveries · '+esc(time(p.times[0]))+'–'+esc(time(p.times.at(-1)))+' UAE</div>'+
         '<h3>Google estimates · Same '+p.count+' stops</h3>'+daySummary(p)+
-        '<p><small>Driving time excludes time at stops. Both estimates include a return to the warehouse. Only the order of the stops changes. The blue line estimates roads between confirmations. It does not show the Falcon GPS track.</small></p>'+
+        '<p><small>Driving time excludes time at stops. Both estimates include a return to the warehouse. The savings estimate compares stop orders using the same forecast.</small></p>'+gpsInfo+
         '<button type="button" class="past-map">Show comparison map</button>'+
-        '<div hidden class="road-shell past-tools"><div class="road-key"><span><i></i>Confirmed order · estimated roads</span><span><i></i>Optimized order</span><span>W · Ajman</span></div>'+
-        '<slot name="street-2026-12-19"></slot><div class="road-tools"><div class="view-modes"><button data-show="both">Both</button><button data-show="0">Confirmed order</button><button data-show="1">Optimized</button></div><small class="past-stop"></small></div></div>';
-      target.querySelector('.past-map').onclick=()=>showHistoryMap(p);
+        '<div hidden class="road-shell past-tools"><div class="road-key"><span><i></i>'+blue+'</span><span><i></i>Google optimized</span><span>W · Ajman</span></div>'+
+        '<slot name="street-2026-12-19"></slot><div class="road-tools"><div class="view-modes"><button data-show="both">Both</button><button data-show="0">'+(trace?'Falcon GPS':'Confirmed order')+'</button><button data-show="1">Google optimized</button></div><small class="past-stop"></small></div></div>';
+      if(!trace){
+        const pick=target.querySelector('.gps-file'),save=target.querySelector('.gps-save'),state=target.querySelector('.gps-state');
+        save.onclick=()=>pick.click();
+        pick.onchange=async()=>{
+          const file=pick.files[0];
+          if(!file)return;
+          save.disabled=true;
+          try{
+            if(file.size>50000||file.name!=='A-75699-19-Dec.json')throw Error();
+            const rows=JSON.parse(await file.text());
+            if(!Array.isArray(rows)||!rows.every(r=>Array.isArray(r)&&r.length===3&&r.every(Number.isFinite)))throw Error();
+            state.textContent='Saving GPS…';
+            const saved=await fetch(new URL('aravind-route-preview?trial=save19',api),{
+              method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+              body:JSON.stringify(rows),cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(20000)
+            });
+            if(!saved.ok||!(await saved.json()).ok)throw Error();
+            if(!host.isConnected)return;
+            const old=views.get(p.date);
+            if(old){old.map.dispose();old.canvas.remove();views.delete(p.date)}
+            oneDay.hidden=false;
+            await oneDay.onclick();
+          }catch{state.textContent='Save unconfirmed. Reopen the replay to check.'}
+          finally{pick.value='';save.disabled=false}
+        };
+      }
+      target.querySelector('.past-map').onclick=()=>showHistoryMap(p,trace);
       oneDay.hidden=true;
     }catch{target.textContent='Unable to load the 19 December comparison. Please retry.'}
     finally{oneDay.disabled=false}
