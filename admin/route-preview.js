@@ -78,24 +78,78 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 .past-delta{margin-top:12px;font-weight:650}.gpsReadout{padding:12px 14px;background:#eef3fc;border-radius:12px;margin:12px 0;color:#264675;font-size:14px}
 #past .road-tools{margin-top:12px}#pastStatus{max-width:100%}#past .road-key{margin-bottom:6px}
 @media(max-width:580px){#past .past-tabs{grid-template-columns:1fr 1fr}#past .metrics{font-size:13px}}
+#daily{container-type:inline-size}
+#top{margin:18px 0 16px}#top h1{font-size:28px;letter-spacing:-1px;margin:0}
+#top small{display:block;margin-top:4px}
+#daily .recap{margin:0 0 12px;padding:19px;border-radius:18px;overflow-wrap:anywhere}
+#daily .recap h2{margin:0;font-size:21px}
+#daily .recap select,#daily .recap button{padding:7px 10px;font-size:14px}
+#daily .recap select{font-size:16px;max-width:100%}
+#daily .recap .row{gap:8px}.day-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#loadTrial{color:#205e47}.recap #updated{font-size:12px;margin:4px 0 0}
+#trial:empty{display:none}
+#trial{margin-top:15px}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.score>div{padding:14px 13px;border-radius:13px;background:#edf3fe;color:#1e457b}
+.score>div:nth-child(2){background:#fff3e4;color:#8a4515}
+.score>div:nth-child(3){background:#e8f3eb;color:#1a583d}
+.score h3{font-size:14px;line-height:1.3;margin:0}
+.score strong{display:block;font-weight:700;font-size:25px;letter-spacing:-.8px;line-height:1.2;margin:9px 0 5px}
+.score span{font-size:13px;line-height:1.4;display:block}
+.score small{display:block;margin-top:5px;color:inherit}
+.readout{margin-top:13px;border-radius:12px;background:#153f32;color:white;padding:14px 16px;font-size:15px}
+.readout b,.readout small{display:block}.readout small{color:#e0efe7;margin-top:4px;font-size:14px}
+.falcon-note{margin:11px 0 0;font-size:13px}
+#trial .map-slot{margin-top:10px}
+#trial .map-slot small{font-size:12px}
+#trial .fold,.below{margin:0;border-top:1px solid #e1e8e4}
+#trial .fold:first-child{margin-top:12px}
+#trial .more{margin-top:15px}
+.fold>summary,.below>summary{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:13px 0;font-weight:650;list-style:none}
+.fold>summary::-webkit-details-marker,.below>summary::-webkit-details-marker{display:none}
+.fold>summary::after,.below>summary::after{content:"+";font-size:19px;line-height:1;color:#396953}
+.fold[open]>summary::after,.below[open]>summary::after{content:"−"}
+.fold>summary small,.below>summary small{font-weight:400;margin-left:auto;text-align:right}
+.fold[open]{padding-bottom:12px}
+#daily .below{background:white;border:1px solid #dde4dc;border-radius:14px;margin:10px 0;padding:0 18px}
+.below[open]{padding-bottom:14px}
+#daily .below>section{border:0;padding:6px 0;margin:0}
+#daily .below>section+section{border-top:1px solid #dde4dc;padding-top:16px;margin-top:12px}
+#daily .below>section h2{font-size:17px;margin:0}
+#daily .below .card{border:none;margin:5px 0;padding:10px 0}
+#daily .below .controls{margin:6px 0 10px}
+#daily .below #stamp:empty{display:none}
+#trial .silent{margin:0;padding:0;background:transparent;border:none}
+#trial .silent>details{background:#f5f8f6;margin:8px 0;padding:10px 12px;border-radius:10px;font-size:14px}
+#trial .silent>details>summary{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#trial .silent summary span{margin-left:auto}
+#trial .silent summary::before{content:'▸';color:#44705d}
+#trial .silent details[open] summary::before{content:'▾'}
+#trial .silent label{display:flex;align-items:center;gap:6px;margin:8px 0}
+#trial .silent input{accent-color:#184832;width:16px;height:16px}
+#trial .silent.only-flags details:not(.flagged){display:none}
+.week-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;border-top:1px solid #ebefed;padding:7px 0;font-size:14px}
+.week-entry button{min-width:78px;padding:6px 8px}
+.week-entry small{text-align:right}
+.order-line{overflow-wrap:normal}
+@container (max-width:590px){
+ #daily .recap{padding:14px}#top h1{font-size:25px}.score{grid-template-columns:1fr;gap:7px}
+ .score>div{padding:11px 12px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px}
+ .score strong{font-size:21px;text-align:right;margin:0}.score span,.score small{grid-column:1/-1;margin:0}
+ #daily .recap h2{width:100%}.day-control{justify-content:space-between;width:100%}
+ #daily .below{padding:0 14px}.fold>summary,.below>summary{font-size:14px}
+ .readout{padding:12px 13px}.readout small{font-size:13px}.readout b{font-size:14px}
+ #trial .silent>details{padding:9px}
+}
 </style><div id="daily">
-<div id="top"><div class="row"><h1>Aravind’s route</h1><span class="pill">Preview only</span></div>
-<p id="stamp"></p></div>
-<section id="replay19" aria-label="19 December comparison">
-<div class="row"><div><h2>19 Dec · Delivery comparison</h2><small>A-75699 · Separate from the seven-day trial</small></div>
-<button type="button" class="primary" id="load19">View 19 Dec</button></div>
-<div id="past-2026-12-19" role="status"><small>Falcon GPS and saved Google comparison · Available through 31 Dec.</small></div></section>
-<section id="past" aria-label="Historical comparison">
-<div class="row"><div><h2>15–18 Dec · Route replay</h2><small>A-75699 · Compare confirmed stops with an optimized order</small></div>
-<button type="button" class="primary" id="loadPast">View replay</button></div>
-<div id="pastDays"><small>Owner preview · Up to two Google Routes requests per eligible day on first use. Results expire 1 January.</small></div></section>
-<section aria-label="Trial results">
-<div class="row"><div><h2>Seven-day trial</h2><small>20–26 Dec 2026 · 10 AM UAE</small></div>
-<button id="loadTrial" type="button">View results</button></div>
-<p><b>Falcon · A-75699</b> &nbsp; GPS route and daily mileage for 10 AM–10 PM UAE. Check results after 10:15 AM the next day.</p>
-<small>View results for silent traffic checks. Aravind receives no route changes.</small><div id="trial" role="status"></div>
-<small>Compares the morning plan with confirmed deliveries the next morning. Viewing saved results uses no Google requests.</small></section>
-<div class="controls"><label for="day">Warehouse orders due by</label>
+<div id="top" class="row"><div><h1>Aravind’s route</h1><small>A-75699 · Ajman warehouse · UAE time</small></div><span class="pill">Preview only · Driver alerts off</span></div>
+<section class="recap" aria-label="Daily summary">
+<div class="row"><h2>Daily summary</h2><div class="day-control"><select id="service" aria-label="Trial date" disabled></select><button id="loadTrial" type="button">Refresh</button></div></div>
+<p id="updated" role="status">Reading saved results…</p>
+<div id="trial"></div></section>
+<details class="below" id="week"><summary>Seven-day trial <small>20–26 Dec</small></summary><div id="totals"></div></details>
+<details class="below" id="planning"><summary>Plan assigned orders <small>Today or tomorrow</small></summary>
+<p id="stamp"></p><div class="controls"><label for="day">Warehouse orders due by</label>
 <select id="day"><option value="today">Today</option><option value="tomorrow">Tomorrow</option></select>
 <button class="primary" id="refresh">Load preview</button></div>
 <div id="feedback" role="status"></div>
@@ -104,7 +158,17 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 <p>Dispatched orders are compared separately for today. The replay uses the most recent eligible delivery day.</p>
 <small>Each refresh sends coordinates and routing details to Google for up to 14 requests. No customer names, addresses or order references go to Google. Nothing is sent to the driver.</small></div>
 <div id="view"></div>
-<footer>UAE time · Round trips from Ajman warehouse. Dispatched stops assume a fresh departure from the warehouse. No live vehicle tracking or changes to dispatch.</footer>
+<small>Round trips from Ajman. Dispatched orders assume a fresh start from the warehouse.</small></details>
+<details class="below" id="archive"><summary>Earlier route replays <small>15–19 Dec</small></summary>
+<section id="replay19" aria-label="19 December comparison">
+<div class="row"><div><h2>19 Dec · Delivery comparison</h2><small>A-75699 · Separate from the seven-day trial</small></div>
+<button type="button" class="primary" id="load19">View 19 Dec</button></div>
+<div id="past-2026-12-19" role="status"><small>Falcon GPS and saved Google comparison · Available through 31 Dec.</small></div></section>
+<section id="past" aria-label="Historical comparison">
+<div class="row"><div><h2>15–18 Dec · Route replay</h2><small>A-75699 · Compare confirmed stops with an optimized order</small></div>
+<button type="button" class="primary" id="loadPast">View replay</button></div>
+<div id="pastDays"><small>Owner preview · Up to two Google Routes requests per eligible day on first use. Results expire 1 January.</small></div></section>
+</details>
 </div>`;
   let active=null, releaseMap, releaseTrialMap;
   function cleanMap(){releaseMap?.();releaseMap=null}
@@ -125,7 +189,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     cleanMap();
     active=null;
     $('view').replaceChildren();
-    $('stamp').textContent='A-75699 · Ajman · '+fmt(Date.now(),false)+' UAE';
+    $('stamp').textContent='';
     $('feedback').textContent='';
     $('intro').hidden=false;
     $('refresh').textContent='Load preview';
@@ -184,7 +248,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
   const historyRoot=$('pastDays'),historyLoader=$('loadPast');
   const replays=new Map(),tracks=new Map(),views=new Map();
   const historyEnd=Date.parse('2027-01-01T00:00:00+04:00');
-  if(Date.now()>=historyEnd)$('past').hidden=true;
+  if(Date.now()>=historyEnd)$('archive').hidden=true;
   function disposeHistory(){
     for(const {map,canvas} of views.values()){map.dispose();canvas.remove()}
     views.clear();tracks.clear();replays.clear();
@@ -458,44 +522,165 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       '<small>Numbers in parentheses show the original 10 AM stops. Only matched deliveries count toward the comparison.</small></div>';
   }
 
-  function silentPanel(items,asOf,byDay){
-    if(Date.parse(asOf)>=historyEnd)return '';
-    if(!Array.isArray(items))return '<p class="warn">Traffic checks unavailable. Refresh to retry.</p>';
-    const runs=items.filter(x=>x.state==='compared');
-    const flagged=runs.filter(x=>x.report?.flag);
-    const calls=items.reduce((s,x)=>s+Number(x.calls||0),0);
-    const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-    const when=x=>esc(x.service_day.slice(-2))+' Dec · '+esc(clock(x.minute));
-    const show=x=>{
-      const p=x.report||{},labels=byDay.get(x.service_day);
-      const label=when(x)+' · '+(x.reason==='timer'?'15-minute check':'After delivery');
-      if(x.state!=='compared'){
-        const late=Date.parse(asOf)>Date.parse(x.service_day+'T00:00:00+04:00')+(x.minute+3)*60000;
-        const status=x.state==='skipped'?'No eligible comparison':x.state==='failed'||late?'Check incomplete':'Checking…';
-        return '<li>'+label+' · '+status+'</li>';
-      }
-      return '<li><b>'+label+'</b> · '+esc(p.base.length)+' left · '+
-        (p.flag?'<span class="pill">Potential saving · '+esc(p.saved)+' min</span>':'Keep current order')+
-        '<br><small>From '+esc(stopText(labels,p.origin))+' · confirmed '+esc(p.minutesAgo)+' min earlier · remaining drive back to Ajman included</small>'+
-        '<br>Morning order · '+esc(p.original)+' min'+orderLine(labels,p.base)+
-        'Updated order · '+esc(p.revised)+' min'+orderLine(labels,p.order)+'</li>';
-    };
-    const groups=[...new Set(items.map(x=>x.service_day))].map(d=>{
-      const dayRows=items.filter(x=>x.service_day===d);
-      return '<details><summary>'+esc(d.slice(-2))+' Dec · '+dayRows.length+' checks · '+dayRows.filter(x=>x.report?.flag).length+' flagged</summary><ul>'+dayRows.map(show).join('')+'</ul></details>';
-    }).join('');
-    return '<article class="silent"><div class="row"><h3>Traffic checks</h3><span class="pill">Preview only · Driver alerts off</span></div>'+
-      '<p><b>'+runs.length+' comparisons · '+flagged.length+' over 10 min</b> · '+esc(calls)+' extra Google Routes requests recorded</p>'+
-      '<small>20–26 Dec · 10 AM–10 PM UAE. After a matched delivery and every 15 minutes while at least two morning stops remain, compare from the last confirmed stop. The vehicle may have moved. Numbers in parentheses show the original 10 AM stops. Savings compare the two remaining sequences.</small>'+
-      (items.length?'<p>Latest check</p><ul>'+show(items[0])+'</ul>'+groups:'<p>Waiting for the first eligible delivery.</p>')+
-      '<small>Each check is a separate estimate. Savings overlap and are excluded from trial totals. Refresh results to see new checks.</small></article>';
+  const trialDays=Array.from({length:7},(_,i)=>'2026-12-'+(20+i));
+  const service=$('service'),out=$('trial'),refreshTrial=$('loadTrial');
+  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  const dubaiDay=t=>new Date(t+14400000).toISOString().slice(0,10);
+  const briefDate=d=>date(d).replace(' 2026','');
+  const localTrialDay=t=>{const d=dubaiDay(t);return d<trialDays[0]?trialDays[0]:d>trialDays[6]?trialDays[6]:d};
+  let saved,followToday=true;
+  for(const d of trialDays)service.add(new Option(briefDate(d),d));
+  service.value=localTrialDay(Date.now());
+  const fold=(title,meta,body)=>'<details class="fold"><summary>'+esc(title)+'<small>'+esc(meta)+'</small></summary>'+body+'</details>';
+  const card=(title,value,caption,note='')=>'<div><h3>'+esc(title)+'</h3><strong>'+esc(value)+'</strong><span>'+esc(caption)+'</span>'+(note?'<small>'+esc(note)+'</small>':'')+'</div>';
+  const kmText=meters=>(meters/1000).toFixed(1)+' km';
+  const durationText=m=>m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':m+' min';
+  function comparison(p){
+    const minutes=p.actualMinutes-p.plannedMinutes;
+    if(!minutes)return 'Both sequences had the same estimated drive time.';
+    return (minutes>0?'Google’s morning sequence':'Aravind’s sequence')+' was an estimated '+Math.abs(minutes)+' min faster.';
   }
-
-  $('loadTrial').onclick=async()=>{
+  // Compare the exact remaining orders, once each, only for a fully confirmed
+  // route. A repeated check is not a separate opportunity to save time.
+  function matchSuggestion(report,confirmed,planned){
+    if(!Array.isArray(confirmed)||confirmed.length!==planned||new Set(confirmed).size!==planned)return null;
+    const index=confirmed.indexOf(report.origin);
+    if(index<0||index+1+report.order.length!==planned)return null;
+    const remaining=confirmed.slice(index+1);
+    if(!remaining.every(n=>report.order.includes(n)&&report.base.includes(n)))return null;
+    return report.order.every((n,i)=>remaining[i]===n);
+  }
+  function trafficLog(items,labels,planned){
+    const count=items.filter(x=>x.state==='compared'&&x.report.flag).length;
+    const calls=items.reduce((a,x)=>a+Number(x.calls||0),0);
+    const lines=items.map(x=>{
+      const p=x.report||{},at=hm(x.minute),why=x.reason==='timer'?'15-minute check':'After delivery';
+      if(x.state!=='compared'){
+        const late=Date.parse(saved.asOf)>Date.parse(x.service_day+'T00:00:00+04:00')+(x.minute+3)*60000;
+        const state=x.state==='skipped'?'No eligible comparison':x.state==='failed'||late?'Check incomplete':'Checking…';
+        return '<details><summary>'+at+' · '+state+'</summary>'+why+'</details>';
+      }
+      const same=matchSuggestion(p,labels?.confirmed,planned);
+      return '<details class="'+(p.flag?'flagged':'')+'"><summary>'+at+' · '+esc(p.base.length)+' left<span>'+
+        (p.flag?'Potential '+esc(p.saved)+' min':'No alert')+'</span></summary>'+
+        '<p>'+why+' from '+esc(stopText(labels,p.origin))+' · confirmed '+esc(p.minutesAgo)+' min earlier</p>'+
+        '<b>Morning order · '+esc(p.original)+' min</b>'+orderLine(labels,p.base)+
+        '<b>Updated order · '+esc(p.revised)+' min</b>'+orderLine(labels,p.order)+
+        (same==null?'':'<small>Aravind’s remaining delivery order '+(same?'matched':'differed from')+' the updated sequence.</small>')+'</details>';
+    }).join('');
+    return '<div class="silent"><small>From the last confirmed stop, including the return to Ajman. The vehicle may have moved. Numbers in parentheses show morning stops.</small>'+
+      (count?'<label><input type="checkbox" id="flagsOnly"> Only show estimates over 10 minutes ('+count+')</label>':'')+
+      lines+'<small>'+esc(calls)+' Google Routes requests recorded. Each check compares the remaining morning order with a new sequence. Repeated estimates overlap.</small></div>';
+  }
+  function dayState(d){
+    const r=saved.rows.find(x=>x.service_day===d),p=r?.report||{};
+    const at=Date.parse(d+'T10:00:00+04:00'),now=Date.parse(saved.asOf);
+    const late=now>at+900000+(r?.phase==='review'||r?.state==='ready'?86400000:0);
+    const status=({complete:'Reviewed',failed:'Run failed',skipped:r?.phase==='review'?'Fewer than two matched stops':'Needs 2–25 eligible stops'})[r?.state]||
+      (late?'Report missing':!r?'Scheduled':r.state==='ready'?'Review pending':'Processing');
+    const labels=now<historyEnd?r?.labels:null;
+    const count=labels?.confirmed?.length??p.matched;
+    return {r,p,labels,count,status,paired:r?.state==='complete',at,now,late};
+  }
+  function renderDay(){
+    if(!saved)return;
     releaseTrialMap?.();
-    const btn=$('loadTrial'),out=$('trial');
-    btn.disabled=true;
-    out.textContent='Reading saved results…';
+    const d=service.value,{r,p,labels,count,status,paired,at,now,late}=dayState(d);
+    const expired=now>=historyEnd,review=briefDate(dubaiDay(at+86400000));
+    const items=(!expired&&Array.isArray(saved.checks)?saved.checks:[]).filter(x=>x.service_day===d).sort((a,b)=>b.minute-a.minute);
+    const runs=items.filter(x=>x.state==='compared'),flags=runs.filter(x=>x.report.flag);
+    const best=flags.reduce((a,x)=>!a||x.report.saved>a.report.saved?x:a,null);
+    const unavailable=!Array.isArray(saved.checks)||expired;
+    const raw=saved.mileage?.find?.(x=>x.service_day===d)?.meters;
+    const mileage=Number.isInteger(raw)&&raw>=0&&raw<=1500000?(raw/1000).toFixed(2)+' km':null;
+    const gps=saved.gpsDays?.some?.(x=>x.service_day===d);
+    const waiting=now<at+86400000+900000?'pending':now<at+86400000+7*3600000?'awaiting import':'missing';
+    const forecast=Number.isFinite(p.forecast)?durationText(p.forecast):null;
+    const hasPlan=!!forecast||paired;
+    const progress=count!=null?count+' of '+p.planned+' planned stops confirmed':'Confirmations unavailable';
+    const traffic=unavailable?(expired?'Expired':'Unavailable'):runs.length?flags.length+' flagged':items.length?'No results':'No checks';
+    const first=labels?.confirmed?.[0];
+    const firstNote=first?'First drop · planned stop '+first:'';
+    const board='<div class="score">'+
+      card('Aravind’s route',paired?durationText(p.actualMinutes):count!=null?count+' of '+p.planned:'—',
+        paired?kmText(p.actualMeters)+' · estimated drive':count!=null?'Planned stops confirmed':hasPlan?progress:status,paired?progress:firstNote)+
+      card('Google’s morning plan',paired?durationText(p.plannedMinutes):forecast||'—',
+        paired?kmText(p.plannedMeters)+' · estimated drive':forecast?'Forecast driving time':'10 AM UAE',
+        paired?'10 AM forecast · '+(forecast||'unavailable'):forecast?p.planned+' stops · return included':'')+
+      card('Dynamic rerouting',traffic,unavailable?'Traffic history':runs.length?runs.length+' checks · 10 min threshold':hasPlan?'After eligible deliveries':'No suggestions',
+        best?'Up to '+best.report.saved+' min at '+hm(best.minute):runs.length?'None over 10 min':'')+'</div>';
+    let headline='',explain='';
+    if(paired){
+      headline=comparison(p);
+      explain='Both drive estimates use the same '+p.matched+' stops, the return to Ajman and the '+briefDate(p.replay)+' traffic forecast.';
+    }else if(!hasPlan||late||r?.state==='failed'||r?.state==='skipped'){
+      headline=status==='Scheduled'?'The morning plan is scheduled for '+briefDate(d)+' at 10 AM.':status;
+      explain=late||r?.state==='failed'?'No complete route comparison is available.':r?.state==='skipped'?'There are too few or too many eligible stops for a comparison.':'The trial runs from 20 to 26 December.';
+    }else{
+      headline=count===p.planned?'All planned stops confirmed.':'The morning plan is ready.';
+      explain='Drive-time review on '+review+' at 10 AM UAE.';
+    }
+    if(best){
+      const same=matchSuggestion(best.report,labels?.confirmed,p.planned);
+      const allMatch=flags.length>1&&flags.every(x=>matchSuggestion(x.report,labels?.confirmed,p.planned)===true);
+      const outcome=allMatch?'Aravind’s stop order matched all '+flags.length+' flagged checks.':same===true?'Aravind’s remaining stops matched the '+hm(best.minute)+' suggestion.':same===false?'Aravind’s remaining stops differed from the '+hm(best.minute)+' suggestion.':'The largest suggestion came at '+hm(best.minute)+'.';
+      if(!paired&&r?.state==='ready'&&!late)headline=outcome;
+      else explain+=' '+outcome;
+      explain+=(same===true?' The '+best.report.saved+' min estimate was against the remaining morning plan. It doesn’t measure time lost.':' The '+best.report.saved+' min estimate compares with the remaining morning plan. Actual savings are unknown.');
+    }
+    const falcon=expired?'Falcon data expired on 1 Jan.':'Falcon · '+(mileage?mileage+' across all trips from 10 AM to 10 PM':('Mileage '+(Array.isArray(saved.mileage)?waiting:'unavailable')))+' · GPS '+(gps?'saved':Array.isArray(saved.gpsDays)?waiting:'unavailable')+
+      (!gps&&!mileage&&waiting==='pending'?' · Check after 10:15 AM on '+review:'');
+    const map=paired?'<div class="map-slot"><button type="button" class="map-day" data-day="'+d+'">Show street map</button> <small>One Google map load</small><div class="trial-geo"></div></div>':'';
+    const stats=p.planned!=null?'<small>'+esc(p.planned)+' eligible of '+esc(p.assigned)+' assigned · '+esc(p.estimated)+' estimated pins'+(p.matched!=null?' · '+esc(p.missed)+' unconfirmed · '+esc(p.extra)+' other deliveries':'')+' · '+esc(p.calls||0)+' Google Routes requests</small>':'';
+    const orders=dayOrders(labels)||(paired?'<p>Confirmed order by matched stop number</p>'+orderLine(null,p.order):'');
+    const note=paired?'<p><small>'+esc(p.span)+' min between first and last matched confirmations, including stops. Google estimates exclude handoffs.</small></p>':'';
+    out.innerHTML=board+'<div class="readout"><b>'+esc(headline)+'</b><small>'+esc(explain)+'</small></div>'+
+      (r?'<p class="falcon-note">'+esc(falcon)+'</p>':'')+map+
+      '<div class="more">'+(orders||stats?fold(labels?'Shopify orders':'Stop details',count!=null?count+' confirmed':'',orders+stats+note):'')+
+      (items.length?fold('Traffic checks',flags.length+' flagged · '+runs.length+' compared',trafficLog(items,labels,p.planned)):'')+'</div>';
+    const button=out.querySelector('.map-day');
+    if(button)button.onclick=()=>openTrialMap(button,labels);
+    const toggle=$('flagsOnly');
+    if(toggle)toggle.onchange=()=>toggle.closest('.silent').classList.toggle('only-flags',toggle.checked);
+    for(const b of $('totals').querySelectorAll('button[data-day]'))b.setAttribute('aria-pressed',String(b.dataset.day===d));
+  }
+  function renderWeek(){
+    const done=saved.rows.filter(r=>r.state==='complete').map(x=>x.report);
+    const sum=k=>done.reduce((v,p)=>v+p[k],0);
+    const delta=sum('actualMeters')-sum('plannedMeters');
+    const calls=saved.rows.reduce((v,r)=>v+Number(r.report?.calls||0),0);
+    const live=Date.parse(saved.asOf)<historyEnd;
+    const daily=trialDays.map(d=>{
+      const {count,p,status,paired}=dayState(d);
+      const hint=paired?comparison(p):status;
+      return '<div class="week-entry"><button type="button" data-day="'+d+'">'+briefDate(d)+'</button><small>'+
+        (count!=null?esc(count)+'/'+esc(p.planned)+' · ':'')+esc(hint)+'</small></div>';
+    }).join('');
+    const numbers=done.length?'<p><b>'+esc(comparison({actualMinutes:sum('actualMinutes'),plannedMinutes:sum('plannedMinutes')}))+'</b><br>'+
+      esc(delta?'The morning plan was '+kmText(Math.abs(delta))+(delta>0?' shorter.':' longer.'):'Both routes covered the same estimated distance.')+
+      ' '+done.length+' reviewed days · '+sum('matched')+' matched stops.</p>':'<p>Weekly estimates appear after the first morning review.</p>';
+    const meters=live&&Array.isArray(saved.mileage)?saved.mileage.filter(x=>trialDays.includes(x.service_day)&&Number.isInteger(x.meters)&&x.meters>=0&&x.meters<=1500000):[];
+    const info=live?'<p><small>Falcon · '+(meters.length?kmText(meters.reduce((v,x)=>v+x.meters,0))+' over '+meters.length+' days, including other trips':'Mileage pending')+
+      (Array.isArray(saved.gpsDays)?' · '+saved.gpsDays.length+' GPS routes saved':'')+'</small></p>':'';
+    const traffic=live&&Array.isArray(saved.checks)?' · '+saved.checks.reduce((s,x)=>s+Number(x.calls||0),0)+' for traffic checks':'';
+    $('totals').innerHTML=numbers+daily+info+'<small>Google Routes · '+esc(calls)+' requests for plans and reviews'+esc(traffic)+
+      '. Traffic suggestions can overlap and are excluded from totals. Final review on 27 Dec at 10 AM UAE.</small>';
+    for(const b of $('totals').querySelectorAll('button[data-day]'))b.onclick=()=>{
+      service.value=b.dataset.day;
+      service.onchange();
+      $('week').open=false;
+      service.focus({preventScroll:true});
+      shadow.querySelector('.recap').scrollIntoView({block:'start'});
+    };
+  }
+  service.onchange=()=>{
+    followToday=service.value===localTrialDay(Date.parse(saved.asOf));
+    renderDay();
+  };
+  refreshTrial.onclick=async()=>{
+    if(!host.isConnected||refreshTrial.disabled)return;
+    refreshTrial.disabled=service.disabled=true;
+    $('updated').textContent='Reading saved results…';
     try{
       const r=await fetch(new URL('aravind-route-preview?trial=results',api),{
         method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store',
@@ -503,62 +688,23 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       if(!host.isConnected)return;
       if(r.status===401){logout();return}
       if(!r.ok)throw Error();
-      const {rows,asOf,previewOnly,mileage,gpsDays,checks}=await r.json();
-      if(!host.isConnected||!previewOnly||!Array.isArray(rows))throw Error();
-      const done=rows.filter(r=>r.state==='complete').map(r=>r.report);
-      const sum=k=>done.reduce((n,r)=>n+r[k],0);
-      const difference=(n,u)=>n===0?(u==='min'?'No change in':'Same distance'):Math.abs(n)+' '+u+(n>0?' less':' more');
-      const cost=(m,t)=>esc(m)+' min · '+(t/1000).toFixed(1)+' km';
-      const total=done.length?'<div class="result"><b>'+difference(sum('actualMinutes')-sum('plannedMinutes'),'min')+' driving</b>'+
-        difference(+((sum('actualMeters')-sum('plannedMeters'))/1000).toFixed(1),'km')+
-        '<small>Estimated for the morning plan over '+done.length+' comparable days · '+sum('matched')+' matched stops</small></div>':'';
-      const expired=Date.parse(asOf)>=historyEnd;
-      const byDay=new Map(expired?[]:rows.map(row=>[row.service_day,row.labels]));
-      const km=new Map(),gps=new Set();
-      const inTrial=d=>/^2026-12-2[0-6]$/.test(d);
-      if(!expired&&Array.isArray(mileage))for(const x of mileage){
-        if(inTrial(x.service_day)&&Number.isInteger(x.meters)&&x.meters>=0&&x.meters<=1500000)km.set(x.service_day,x.meters);
-      }
-      if(!expired&&Array.isArray(gpsDays))for(const x of gpsDays)if(inTrial(x.service_day))gps.add(x.service_day);
-      const daily=m=>(m/1000).toFixed(2)+' km';
-      const measured=expired?'<p>Falcon trial data expired on 1 Jan UAE.</p>':
-        '<div class="metrics"><div><b>Falcon daily mileage</b><strong>'+
-        (km.size?daily([...km.values()].reduce((a,b)=>a+b,0)):Array.isArray(mileage)?'Pending':'Unavailable')+
-        '</strong><small>'+km.size+' of 7 daily summaries</small></div><div><b>GPS routes saved</b><strong>'+
-        (Array.isArray(gpsDays)?gps.size+' of 7':'Unavailable')+'</strong><small>Travel Detail CSV · KML backup</small></div></div>'+
-        '<p><small>Falcon includes all travel in the window, including other trips. Google estimates below compare matched deliveries only. Private through 31 Dec UAE.</small></p>';
-      const lines=Array.from({length:7},(_,i)=>{
-        const d='2026-12-'+(20+i),r=rows.find(x=>x.service_day===d);
-        const late=Date.parse(asOf)>Date.parse(d+'T10:15:00+04:00')+(r?.phase==='review'||r?.state==='ready'?86400000:0);
-        const p=r?.report||{};
-        const status=({failed:'Run failed',complete:'Compared',skipped:r?.phase==='review'?'Fewer than two matched':'Needs 2–25 eligible pins'})[r?.state]||
-          (late?'Run missing':!r?'Scheduled':r.state==='ready'?(byDay.get(d)?.confirmed?.length?'Awaiting next-day review':'Awaiting deliveries'):'Processing');
-        const head='<b>'+(20+i)+' Dec</b> · '+status;
-        const due=Date.parse(d+'T10:15:00+04:00')+86400000;
-        const waiting=Date.parse(asOf)<due?'pending':Date.parse(asOf)<due+405*60000?'awaiting report':'missing';
-        const distance=km.has(d)?daily(km.get(d)):Array.isArray(mileage)?waiting:'unavailable';
-        const route=gps.has(d)?'saved':!Array.isArray(gpsDays)?'unavailable':
-          r?.state==='skipped'||r?.state==='failed'?'no comparison':waiting;
-        const legend=expired?'':'<small style="display:block;margin:4px 0;font-weight:500;color:#38644c">Falcon · '+distance+' · GPS '+route+'</small>';
-        if(!r)return '<p>'+head+legend+'</p>';
-        const paired=r.state==='complete';
-        return '<details><summary>'+head+(paired?' · '+(p.actualMinutes===p.plannedMinutes?'Same drive time':difference(p.actualMinutes-p.plannedMinutes,'min')):'')+legend+'</summary>'+
-          (p.planned!=null?'<p>'+esc(p.planned)+' eligible of '+esc(p.assigned)+' assigned · '+esc(p.estimated)+' estimated pins</p>':'')+
-          (p.matched!=null?'<p>'+esc(p.matched)+' matched · '+esc(p.missed)+' unconfirmed · '+esc(p.extra)+' other deliveries</p>':'')+
-          dayOrders(byDay.get(d))+
-          (paired?'<div class="metrics"><div><b>Actual order · estimate</b><p>'+cost(p.actualMinutes,p.actualMeters)+'</p></div><div><b>Morning plan · estimate</b><p>'+cost(p.plannedMinutes,p.plannedMeters)+'</p></div></div>'+
-          (byDay.get(d)?'':'<p>Confirmed sequence by matched stop number</p><b>'+esc(p.order.join(' → '))+'</b>')+
-          '<p>'+esc(p.span)+' min between first and last matched confirmations, including stops. Traffic replay for '+date(p.replay)+'.</p>'+
-          '<button type="button" class="map-day" data-day="'+d+'">Show street map</button> <small>One Google map load</small><div class="trial-geo"></div>':'')+
-          '<small>'+esc(p.calls||0)+' Google Routes requests recorded</small></details>';
-      }).join('');
-      out.innerHTML=measured+silentPanel(checks,asOf,byDay)+total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
-        '<small>Checked '+esc(fmt(asOf))+' · Final review 27 Dec at 10 AM · Google Maps</small><hr>';
-      for(const b of out.querySelectorAll('.map-day'))b.onclick=()=>openTrialMap(b,byDay.get(b.dataset.day));
-      btn.textContent='Refresh results';
-    }catch{out.textContent='Could not read the trial. Please retry.'}
-    finally{btn.disabled=false}
+      const data=await r.json();
+      if(!host.isConnected)return;
+      if(data.previewOnly!==true||!Array.isArray(data.rows)||!Number.isFinite(Date.parse(data.asOf)))throw Error();
+      saved=data;
+      if(followToday)service.value=localTrialDay(Date.parse(saved.asOf));
+      renderWeek();
+      renderDay();
+      $('updated').textContent='Updated '+fmt(saved.asOf)+' UAE · Google Maps';
+      refreshTrial.textContent='Refresh';
+    }catch{
+      releaseTrialMap?.();saved=null;
+      out.replaceChildren();$('totals').replaceChildren();
+      $('updated').textContent='Saved results unavailable. Please retry.';
+      refreshTrial.textContent='Retry';
+    }finally{refreshTrial.disabled=false;service.disabled=!saved}
   };
+  refreshTrial.click();
   async function openTrialMap(b,labels){
     releaseTrialMap?.();
     const box=b.parentElement.querySelector('.trial-geo');
