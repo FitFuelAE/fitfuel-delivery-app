@@ -14,6 +14,7 @@ button.primary,button[aria-pressed=true]{background:#163f32;color:white;border-c
 section,article,.card{padding:23px;background:#fff;border-radius:17px;border:1px solid #dde4dc;margin:15px 0}
 .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:#396e56;margin-bottom:14px}
 #top{margin:18px 0 14px}.warn{color:#93451b}.notice{padding:15px;background:#fff3d6;border-radius:12px;color:#80411b;margin:12px 0;font-size:14px}
+.order-line{line-height:2;overflow-wrap:anywhere;margin:4px 0 10px}.order-ref{white-space:nowrap;display:inline-block;line-height:1.45;font-weight:650;color:#143e32}.order-ref small{margin-left:3px;font-weight:450;color:#53635c}.order-arrow{color:#698477;font-weight:400}
 .silent{background:#f6faf7;padding:14px;overflow-wrap:anywhere}.silent ul{padding-left:20px}.silent h3{margin:0}.silent p{margin:10px 0 5px}.silent details{margin:10px 0}#feedback:empty{display:none}#feedback:not(:empty){padding:14px;margin:10px 0;background:#fff2dd;border-radius:12px;color:#80411b}
 nav{justify-content:flex-start;margin:18px 0 12px;gap:7px}nav button{font-size:14px}
 .stats,.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -434,7 +435,30 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     finally{oneDay.disabled=false}
   };
 
-  function silentPanel(items,asOf){
+  function orderRef(labels,n){
+    const ref=labels?.refs?.[n-1];
+    return typeof ref==='string'&&/^#FF[0-9]{1,18}$/i.test(ref)?ref:'';
+  }
+  function stopText(labels,n){
+    const ref=orderRef(labels,n);
+    return ref?ref+' (stop '+n+')':'Stop '+n;
+  }
+  function orderLine(labels,sequence){
+    return '<div class="order-line">'+sequence.map(n=>{
+      const ref=orderRef(labels,n);
+      return '<span class="order-ref">'+(ref?esc(ref)+'<small>('+esc(n)+')</small>':'Stop '+esc(n))+'</span>';
+    }).join(' <span class="order-arrow">→</span> ')+'</div>';
+  }
+  function dayOrders(labels){
+    if(!Array.isArray(labels?.refs)||!Array.isArray(labels.confirmed))return '';
+    const numbered=labels.refs.map((_,i)=>i+1);
+    return '<div class="day-orders"><b>10 AM plan</b>'+orderLine(labels,numbered)+
+      '<b>Aravind’s confirmed deliveries · '+labels.confirmed.length+' of '+numbered.length+'</b>'+
+      (labels.confirmed.length?orderLine(labels,labels.confirmed):'<p>No matched deliveries yet.</p>')+
+      '<small>Numbers in parentheses show the original 10 AM stops. Only matched deliveries count toward the comparison.</small></div>';
+  }
+
+  function silentPanel(items,asOf,byDay){
     if(Date.parse(asOf)>=historyEnd)return '';
     if(!Array.isArray(items))return '<p class="warn">Traffic checks unavailable. Refresh to retry.</p>';
     const runs=items.filter(x=>x.state==='compared');
@@ -443,7 +467,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
     const when=x=>esc(x.service_day.slice(-2))+' Dec · '+esc(clock(x.minute));
     const show=x=>{
-      const p=x.report||{};
+      const p=x.report||{},labels=byDay.get(x.service_day);
       const label=when(x)+' · '+(x.reason==='timer'?'15-minute check':'After delivery');
       if(x.state!=='compared'){
         const late=Date.parse(asOf)>Date.parse(x.service_day+'T00:00:00+04:00')+(x.minute+3)*60000;
@@ -452,9 +476,9 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       }
       return '<li><b>'+label+'</b> · '+esc(p.base.length)+' left · '+
         (p.flag?'<span class="pill">Potential saving · '+esc(p.saved)+' min</span>':'Keep current order')+
-        '<br><small>From morning stop '+esc(p.origin)+' · confirmed '+esc(p.minutesAgo)+' min earlier · remaining drive back to Ajman included</small>'+
-        '<br>Morning order · '+esc(p.original)+' min · '+esc(p.base.join(' → '))+
-        '<br>Updated order · '+esc(p.revised)+' min · '+esc(p.order.join(' → '))+'</li>';
+        '<br><small>From '+esc(stopText(labels,p.origin))+' · confirmed '+esc(p.minutesAgo)+' min earlier · remaining drive back to Ajman included</small>'+
+        '<br>Morning order · '+esc(p.original)+' min'+orderLine(labels,p.base)+
+        'Updated order · '+esc(p.revised)+' min'+orderLine(labels,p.order)+'</li>';
     };
     const groups=[...new Set(items.map(x=>x.service_day))].map(d=>{
       const dayRows=items.filter(x=>x.service_day===d);
@@ -462,7 +486,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     }).join('');
     return '<article class="silent"><div class="row"><h3>Traffic checks</h3><span class="pill">Preview only · Driver alerts off</span></div>'+
       '<p><b>'+runs.length+' comparisons · '+flagged.length+' over 10 min</b> · '+esc(calls)+' extra Google Routes requests recorded</p>'+
-      '<small>20–26 Dec · 10 AM–10 PM UAE. After a matched delivery and every 15 minutes while at least two morning stops remain, compare from the last confirmed stop. The vehicle may have moved. Stop numbers follow the morning plan.</small>'+
+      '<small>20–26 Dec · 10 AM–10 PM UAE. After a matched delivery and every 15 minutes while at least two morning stops remain, compare from the last confirmed stop. The vehicle may have moved. Numbers in parentheses show the original 10 AM stops. Savings compare the two remaining sequences.</small>'+
       (items.length?'<p>Latest check</p><ul>'+show(items[0])+'</ul>'+groups:'<p>Waiting for the first eligible delivery.</p>')+
       '<small>Each check is a separate estimate. Savings overlap and are excluded from trial totals. Refresh results to see new checks.</small></article>';
   }
@@ -489,6 +513,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         difference(+((sum('actualMeters')-sum('plannedMeters'))/1000).toFixed(1),'km')+
         '<small>Estimated for the morning plan over '+done.length+' comparable days · '+sum('matched')+' matched stops</small></div>':'';
       const expired=Date.parse(asOf)>=historyEnd;
+      const byDay=new Map(expired?[]:rows.map(row=>[row.service_day,row.labels]));
       const km=new Map(),gps=new Set();
       const inTrial=d=>/^2026-12-2[0-6]$/.test(d);
       if(!expired&&Array.isArray(mileage))for(const x of mileage){
@@ -507,7 +532,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         const late=Date.parse(asOf)>Date.parse(d+'T10:15:00+04:00')+(r?.phase==='review'||r?.state==='ready'?86400000:0);
         const p=r?.report||{};
         const status=({failed:'Run failed',complete:'Compared',skipped:r?.phase==='review'?'Fewer than two matched':'Needs 2–25 eligible pins'})[r?.state]||
-          (late?'Run missing':!r?'Scheduled':r.state==='ready'?'Awaiting deliveries':'Processing');
+          (late?'Run missing':!r?'Scheduled':r.state==='ready'?(byDay.get(d)?.confirmed?.length?'Awaiting next-day review':'Awaiting deliveries'):'Processing');
         const head='<b>'+(20+i)+' Dec</b> · '+status;
         const due=Date.parse(d+'T10:15:00+04:00')+86400000;
         const waiting=Date.parse(asOf)<due?'pending':Date.parse(asOf)<due+405*60000?'awaiting report':'missing';
@@ -520,20 +545,21 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         return '<details><summary>'+head+(paired?' · '+(p.actualMinutes===p.plannedMinutes?'Same drive time':difference(p.actualMinutes-p.plannedMinutes,'min')):'')+legend+'</summary>'+
           (p.planned!=null?'<p>'+esc(p.planned)+' eligible of '+esc(p.assigned)+' assigned · '+esc(p.estimated)+' estimated pins</p>':'')+
           (p.matched!=null?'<p>'+esc(p.matched)+' matched · '+esc(p.missed)+' unconfirmed · '+esc(p.extra)+' other deliveries</p>':'')+
+          dayOrders(byDay.get(d))+
           (paired?'<div class="metrics"><div><b>Actual order · estimate</b><p>'+cost(p.actualMinutes,p.actualMeters)+'</p></div><div><b>Morning plan · estimate</b><p>'+cost(p.plannedMinutes,p.plannedMeters)+'</p></div></div>'+
-          '<p>Matched stops numbered in plan order. Aravind confirmed them in this order</p><b>'+esc(p.order.join(' → '))+'</b>'+
+          (byDay.get(d)?'':'<p>Confirmed sequence by matched stop number</p><b>'+esc(p.order.join(' → '))+'</b>')+
           '<p>'+esc(p.span)+' min between first and last matched confirmations, including stops. Traffic replay for '+date(p.replay)+'.</p>'+
           '<button type="button" class="map-day" data-day="'+d+'">Show street map</button> <small>One Google map load</small><div class="trial-geo"></div>':'')+
           '<small>'+esc(p.calls||0)+' Google Routes requests recorded</small></details>';
       }).join('');
-      out.innerHTML=measured+silentPanel(checks,asOf)+total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
+      out.innerHTML=measured+silentPanel(checks,asOf,byDay)+total+'<p>Captured at 10 AM for a 10:05 departure. Both sequences use the same matched stops and the following week’s same weekday traffic forecast. Driving times and distances are estimates. Delivery timestamps establish stop order only.</p>'+lines+
         '<small>Checked '+esc(fmt(asOf))+' · Final review 27 Dec at 10 AM · Google Maps</small><hr>';
-      for(const b of out.querySelectorAll('.map-day'))b.onclick=()=>openTrialMap(b);
+      for(const b of out.querySelectorAll('.map-day'))b.onclick=()=>openTrialMap(b,byDay.get(b.dataset.day));
       btn.textContent='Refresh results';
     }catch{out.textContent='Could not read the trial. Please retry.'}
     finally{btn.disabled=false}
   };
-  async function openTrialMap(b){
+  async function openTrialMap(b,labels){
     releaseTrialMap?.();
     const box=b.parentElement.querySelector('.trial-geo');
     const canvas=document.createElement('div');
@@ -577,7 +603,8 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       function update(){
         for(const el of buttons)el.setAttribute('aria-pressed',String(el.dataset.layer===mode));
         view.update(mode,index);
-        box.querySelector('.selection').textContent='Actual stop '+(index+1)+' · Planned stop '+order[index];
+        const n=labels?.confirmed?.[index],ref=orderRef(labels,n);
+        box.querySelector('.selection').textContent=(ref?ref+' · ':'')+'Actual stop '+(index+1)+' · Planned stop '+order[index]+(n&&n!==order[index]?' · Original morning stop '+n:'');
       }
       view=streetView(maps,canvas,traces,details,['#2554bb','#bd460b'],i=>{index=i;update()},true);
       const q=s=>box.querySelector(s),file=q('input');
