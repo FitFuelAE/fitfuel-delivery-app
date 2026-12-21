@@ -119,6 +119,10 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 #daily .below .card{border:none;margin:5px 0;padding:10px 0}
 #daily .below .controls{margin:6px 0 10px}
 #daily .below #stamp:empty{display:none}
+#trial .road-item{display:grid;gap:4px;padding:11px 0;border-top:1px solid #dfe9e4;font-size:14px;overflow-wrap:anywhere}
+#trial .drive-picker{display:block;margin:12px 0;font-weight:650;font-size:14px}
+#trial .drive-picker[hidden]{display:none}
+#trial .drive-select{display:block;margin-top:6px;width:100%;max-width:100%;font-size:15px;min-width:0}
 #trial .silent{margin:0;padding:0;background:transparent;border:none}
 #trial .silent>details{background:#f5f8f6;margin:8px 0;padding:10px 12px;border-radius:10px;font-size:14px}
 #trial .silent>details>summary{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -593,13 +597,37 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     const count=labels?.confirmed?.length??p.matched;
     return {r,p,labels,count,status,paired:r?.state==='complete',at,now,late};
   }
+  const roadTitle=(x,labels)=>hm(x.minute)+' · '+(orderRef(labels,x.report.origin)||'Stop '+x.report.origin)+' → '+
+    (orderRef(labels,x.report.roadTarget)||'Stop '+x.report.roadTarget);
+  function roadResult(x,labels,waiting){
+    const r=x.review;
+    if(!r)return waiting;
+    if(r.status==='different')return 'Different next customer · Aravind went to '+stopText(labels,r.actual);
+    if(r.status==='partial')return 'Incomplete GPS coverage · no score';
+    if(r.status==='missing')return 'Too few GPS readings';
+    if(r.status!=='matched')return 'No consecutive pair of confirmed deliveries';
+    return 'Google ≈ '+kmText(r.google)+' · Falcon ≈ '+kmText(r.falcon)+' · '+Math.round(100*r.near/r.n)+'% of GPS readings near Google’s route';
+  }
+  function roadLog(entries,labels,gps,review,waiting,d){
+    const matched=entries.filter(x=>x.review?.status==='matched').length;
+    const status=gps?'Comparison unavailable':waiting==='missing'?'GPS missing':'Waiting for Falcon';
+    const intro=(d==='2026-12-21'?'Recording began partway through 21 Dec. ':'')+
+      'After each eligible delivery, the preview saves Google’s next road for the faster remaining plan. It stops at the last customer.';
+    const tip=gps?'Select a drive on the street map. Only matching destinations with sufficient GPS coverage are scored. Distances follow the plotted lines. Nearby means within 120 m, so parallel streets may count.':
+      waiting==='missing'?'The next morning’s timed GPS report is missing.':'Check after 10:15 AM UAE on '+review+' for Falcon’s GPS comparison.';
+    return fold('Roads between deliveries',entries.length+' saved'+(gps?' · '+matched+' compared':''),
+      '<p><small>'+esc(intro)+'</small></p>'+
+      entries.map(x=>'<div class="road-item"><b>'+esc(roadTitle(x,labels))+'</b><small>'+esc(roadResult(x,labels,status))+'</small></div>').join('')+
+      '<p><small>'+esc(tip)+'</small></p>');
+  }
   function renderDay(){
     if(!saved)return;
     releaseTrialMap?.();
     const d=service.value,{r,p,labels,count,status,paired,at,now,late}=dayState(d);
     const expired=now>=historyEnd,review=briefDate(dubaiDay(at+86400000));
     const allChecks=(!expired&&Array.isArray(saved.checks)?saved.checks:[]).filter(x=>x.service_day===d).sort((a,b)=>b.minute-a.minute);
-    const items=allChecks.filter(x=>x.state!=='compared'||x.report?.scope==='delivery');
+    const drives=allChecks.filter(x=>x.reason==='delivery'&&x.report?.roadTarget).reverse();
+    const items=allChecks.filter(x=>!x.report?.roadOnly&&(x.state!=='compared'||x.report?.scope==='delivery'));
     const prior=allChecks.filter(x=>x.state==='compared'&&x.report?.scope!=='delivery');
     const priorLog=prior.length?fold('Earlier round-trip checks',prior.length+' excluded',trafficLog(prior,labels,p.planned)
       .replace('to the final customer','via the final customer and back to Ajman').replace('id="flagsOnly"','class="priorFilter"')):'';
@@ -663,9 +691,10 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     out.innerHTML=board+'<div class="readout"><b>'+esc(headline)+'</b><small>'+esc(explain)+'</small></div>'+
       (r?'<p class="falcon-note">'+esc(falcon)+'</p>':'')+map+
       '<div class="more">'+(orders||stats?fold(labels?'Shopify orders':'Stop details',count!=null?count+' confirmed':'',orders+stats+note):'')+
+      (!unavailable&&d>='2026-12-21'&&hasPlan&&!legacy?roadLog(drives,labels,gps,review,waiting,d):'')+
       (items.length?fold('Traffic checks',flags.length+' flagged · '+runs.length+' compared',trafficLog(items,labels,p.planned)):'')+previous+priorLog+'</div>';
     const button=out.querySelector('.map-day');
-    if(button)button.onclick=()=>openTrialMap(button,labels);
+    if(button)button.onclick=()=>openTrialMap(button,labels,drives);
     const pastToggle=out.querySelector('.priorFilter');
     if(pastToggle)pastToggle.onchange=()=>pastToggle.closest('.silent').classList.toggle('only-flags',pastToggle.checked);
     const toggle=$('flagsOnly');
@@ -731,7 +760,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     }finally{refreshTrial.disabled=false;service.disabled=!saved}
   };
   refreshTrial.click();
-  async function openTrialMap(b,labels){
+  async function openTrialMap(b,labels,drives){
     releaseTrialMap?.();
     const box=b.parentElement.querySelector('.trial-geo');
     const canvas=document.createElement('div');
@@ -749,7 +778,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       if(closed)return;
       if(r.status===401){logout();return}
       if(!r.ok)throw Error();
-      const {points,order,depot,previewOnly,morning,fixes,from,to,scope}=await r.json();
+      const {points,order,depot,previewOnly,morning,fixes,from,to,scope,roads}=await r.json();
       if(scope!=='delivery'||!Number.isFinite(to)||!Number.isFinite(from)||from>=to)throw Error();
       const bounds={from,to};
       if(!previewOnly||points.length!==order.length||!points.length||closed)throw Error();
@@ -763,8 +792,9 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         try{traces[1].legs=morning.map(decodeRoad);traces[1].road=true}catch{}
       }
       const details=order.map((n,i)=>({order:[i,n-1]}));
-      box.innerHTML='<div class="road-shell"><div class="road-key"><span><i></i><strong class="actualLabel">Confirmation order</strong></span><span><i></i>Morning plan</span><span><b>W</b> Ajman</span></div>'+
-        '<small>'+(traces[1].road?'Orange shows the original 10 AM forecast for all planned stops.':'Orange connects matched stops in plan order. Road forecast unavailable.')+' Numbers refer to matched deliveries only. Blue ends at the last matched confirmation or earlier.</small>'+
+      box.innerHTML='<div class="road-shell"><div class="road-key"><span><i></i><strong class="actualLabel">Confirmation order</strong></span><span><i></i><strong class="planLabel">Morning plan</strong></span><span class="warehouseKey"><b>W</b> Ajman</span></div>'+
+        '<label class="drive-picker" hidden>Compare a drive<select class="drive-select"></select></label>'+
+        '<small class="road-hint">'+(traces[1].road?'Orange shows the original 10 AM forecast for all planned stops.':'Orange connects matched stops in plan order. Road forecast unavailable.')+' Numbers refer to matched deliveries only. Blue ends at the last matched confirmation or earlier.</small>'+
         '<div class="row"><button type="button" class="load-kml">Save Falcon KML</button><input type="file" accept=".kml" hidden></div>'+
         '<small class="backupHint">CSV imports automatically. KML backup only · Falcon → A-75699 → Playback → '+date(b.dataset.day)+' → Download KML. End the export by the last matched confirmation. The route is saved privately in Supabase through 31 Dec.</small>'+
         '<p role="status" class="fixInfo"></p><p role="alert" class="warn"></p>'+
@@ -772,11 +802,12 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         '<slot name="trial-street"></slot><p class="selection" aria-live="polite"></p></div>';
       canvas.slot='trial-street';canvas.style.cssText='width:100%;height:clamp(360px,60vh,630px);margin:10px 0;border-radius:12px;overflow:hidden';
       host.append(canvas);
-      let mode='both',index=0;
+      let mode='both',index=0,focus=null;
       const buttons=box.querySelectorAll('[data-layer]');
       function update(){
         for(const el of buttons)el.setAttribute('aria-pressed',String(el.dataset.layer===mode));
         view.update(mode,index);
+        if(focus){box.querySelector('.selection').textContent=roadTitle(focus,labels);return}
         const n=labels?.confirmed?.[index],ref=orderRef(labels,n);
         box.querySelector('.selection').textContent=(ref?ref+' · ':'')+'Actual stop '+(index+1)+' · Planned stop '+order[index]+(n&&n!==order[index]?' · Original morning stop '+n:'');
       }
@@ -801,6 +832,36 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
         q('.fixInfo').textContent='Saved privately until 1 Jan UAE · '+track.n+' plotted positions · near '+track.near+
           ' of '+points.length+' stops · '+track.gaps+' gaps omitted. Lines connect recorded positions and may miss turns. Later GPS readings are excluded.';
         save.hidden=true;
+        if(!track.csv||!Array.isArray(roads)||!roads.length)return;
+        const select=q('.drive-select'),choices=new Map();
+        const fullNote=q('.fixInfo').textContent,fullHint=q('.road-hint').textContent;
+        select.replaceChildren(new Option('Full delivery day',''));
+        for(const x of drives){
+          const r=x.review;
+          if(!['matched','partial'].includes(r?.status)||r.from<from||r.to>to||!(r.from<r.to))continue;
+          const road=roads.find(a=>a.minute===x.minute);
+          if(!road)continue;
+          const parts=track.segments.map(segment=>segment.filter(p=>p.t>=r.from&&p.t<=r.to).map(xy)).filter(a=>a.length>1);
+          if(!parts.length)continue;
+          let line;
+          try{line=decodeRoad(road.path)}catch{continue}
+          if(line.length<2)continue;
+          const key=String(x.minute);
+          choices.set(key,{x,line,parts});
+          select.add(new Option(roadTitle(x,labels)+(r.status==='partial'?' · partial GPS':''),key));
+        }
+        if(!choices.size)return;
+        q('.drive-picker').hidden=false;
+        select.onchange=()=>{
+          const choice=choices.get(select.value);
+          focus=choice?.x||null;
+          q('.planLabel').textContent=focus?'Google at confirmation':'Morning plan';
+          q('.warehouseKey').style.display=focus?'none':'';
+          q('.road-hint').textContent=focus?'Blue follows recorded GPS positions between confirmations. Orange shows the route saved for that drive. Gaps are left blank.':fullHint;
+          q('.fixInfo').textContent=focus?roadResult(focus,labels,''):fullNote;
+          view.focusRoad(choice?.line||null,choice?.parts||track.segments.map(seg=>seg.map(xy)));
+          mode='both';update();
+        };
       }
       file.onchange=async()=>{
         const f=file.files[0];file.value='';
@@ -1211,12 +1272,12 @@ function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
     gestureHandling:'greedy',keyboardShortcuts:true,rotateControl:false,tilt:0});
   const lines=paths.map((path,i)=>new maps.Polyline({path,map,strokeColor:colors[i],strokeWeight:i?4:7,
     strokeOpacity:trial?0.55:0.9,clickable:false,zIndex:i+1}));
-  let currentBounds=bounds;
+  let currentBounds=bounds,focusBounds=null;
   const fit=()=>map.fitBounds(currentBounds,48);
   let actualLines=[];
   function replaceActual(parts){
     actualLines.forEach(line=>line.setMap(null));actualLines=[];
-    currentBounds=new maps.LatLngBounds().union(bounds);
+    currentBounds=new maps.LatLngBounds().union(focusBounds||bounds);
     if(parts){
       for(const segment of parts){
         const path=segment.map(geo);
@@ -1284,7 +1345,15 @@ function streetView(maps,canvas,traces,details,colors,onSelect,trial=false){
     onRemove(){this.badges?.forEach(el=>{el.leader?.remove();el.remove()});this.badges=null}
   }
   const badges=new Badges();badges.setMap(map);fit();
-  return {fit,replaceActual,update(mode,index){
+  function focusRoad(line,parts){
+    // Reuse the loaded map. Remove all full-day badges and paths while focused.
+    focusBounds=line?new maps.LatLngBounds():null;
+    const path=line?line.map(p=>{const pos=geo(p);focusBounds.extend(pos);return pos}):paths[1];
+    lines[1].setPath(path);
+    badges.setMap(line?null:map);
+    replaceActual(parts);
+  }
+  return {fit,replaceActual,focusRoad,update(mode,index){
     selected=index;layers=mode==='both'?[0,1]:[Number(mode)];
     lines.forEach((line,k)=>line.setVisible(layers.includes(k)&&(k!==0||!actualLines.length)));
     actualLines.forEach(line=>line.setVisible(layers.includes(0)));
