@@ -82,10 +82,10 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 #top{margin:18px 0 16px}#top h1{font-size:28px;letter-spacing:-1px;margin:0}
 #top small{display:block;margin-top:4px}
 #daily .recap{margin:0 0 12px;padding:19px;border-radius:18px;overflow-wrap:anywhere}
-#daily .recap h2{margin:0;font-size:21px}
-#daily .recap select,#daily .recap button{padding:7px 10px;font-size:14px}
-#daily .recap select{font-size:16px;max-width:100%}
-#daily .recap .row{gap:8px}.day-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#daily .recap>.row h2{margin:0;font-size:21px}
+#daily .recap>.row select,#daily .recap>.row button{padding:7px 10px;font-size:14px}
+#daily .recap>.row select{font-size:16px;max-width:100%}
+#daily .recap>.row{gap:8px}.day-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #loadTrial{color:#205e47}.recap #updated{font-size:12px;margin:4px 0 0}
 #trial:empty{display:none}
 #trial{margin-top:15px}
@@ -102,9 +102,9 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 .falcon-note{margin:11px 0 0;font-size:13px}
 #trial .map-slot{margin-top:10px}
 #trial .map-slot small{font-size:12px}
-#trial .fold,.below{margin:0;border-top:1px solid #e1e8e4}
-#trial .fold:first-child{margin-top:12px}
-#trial .more{margin-top:15px}
+#breakdown .fold,.below{margin:0;border-top:1px solid #e1e8e4}
+#breakdown .fold:first-child{margin-top:12px}
+#breakdown .more{margin-top:15px}
 .fold>summary,.below>summary{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:13px 0;font-weight:650;list-style:none}
 .fold>summary::-webkit-details-marker,.below>summary::-webkit-details-marker{display:none}
 .fold>summary::after,.below>summary::after{content:"+";font-size:19px;line-height:1;color:#396953}
@@ -119,19 +119,19 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 #daily .below .card{border:none;margin:5px 0;padding:10px 0}
 #daily .below .controls{margin:6px 0 10px}
 #daily .below #stamp:empty{display:none}
-#trial .road-item{display:grid;gap:4px;padding:11px 0;border-top:1px solid #dfe9e4;font-size:14px;overflow-wrap:anywhere}
+#breakdown .road-item{display:grid;gap:4px;padding:11px 0;border-top:1px solid #dfe9e4;font-size:14px;overflow-wrap:anywhere}
 #trial .drive-picker{display:block;margin:12px 0;font-weight:650;font-size:14px}
 #trial .drive-picker[hidden]{display:none}
 #trial .drive-select{display:block;margin-top:6px;width:100%;max-width:100%;font-size:15px;min-width:0}
-#trial .silent{margin:0;padding:0;background:transparent;border:none}
-#trial .silent>details{background:#f5f8f6;margin:8px 0;padding:10px 12px;border-radius:10px;font-size:14px}
-#trial .silent>details>summary{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-#trial .silent summary span{margin-left:auto}
-#trial .silent summary::before{content:'▸';color:#44705d}
-#trial .silent details[open] summary::before{content:'▾'}
-#trial .silent label{display:flex;align-items:center;gap:6px;margin:8px 0}
-#trial .silent input{accent-color:#184832;width:16px;height:16px}
-#trial .silent.only-flags details:not(.flagged){display:none}
+#breakdown .silent{margin:0;padding:0;background:transparent;border:none}
+#breakdown .silent>details{background:#f5f8f6;margin:8px 0;padding:10px 12px;border-radius:10px;font-size:14px}
+#breakdown .silent>details>summary{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#breakdown .silent summary span{margin-left:auto}
+#breakdown .silent summary::before{content:'▸';color:#44705d}
+#breakdown .silent details[open] summary::before{content:'▾'}
+#breakdown .silent label{display:flex;align-items:center;gap:6px;margin:8px 0}
+#breakdown .silent input{accent-color:#184832;width:16px;height:16px}
+#breakdown .silent.only-flags details:not(.flagged){display:none}
 .week-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;border-top:1px solid #ebefed;padding:7px 0;font-size:14px}
 .week-entry button{min-width:78px;padding:6px 8px}
 .week-entry small{text-align:right}
@@ -140,17 +140,57 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
  #daily .recap{padding:14px}#top h1{font-size:25px}.score{grid-template-columns:1fr;gap:7px}
  .score>div{padding:11px 12px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px}
  .score strong{font-size:21px;text-align:right;margin:0}.score span,.score small{grid-column:1/-1;margin:0}
- #daily .recap h2{width:100%}.day-control{justify-content:space-between;width:100%}
+ #daily .recap>.row h2{width:100%}.day-control{justify-content:space-between;width:100%}
  #daily .below{padding:0 14px}.fold>summary,.below>summary{font-size:14px}
  .readout{padding:12px 13px}.readout small{font-size:13px}.readout b{font-size:14px}
- #trial .silent>details{padding:9px}
+ #breakdown .silent>details{padding:9px}
+}
+#daily{max-width:850px;margin:auto}
+#top{margin:10px 0 18px}
+#daily .recap{padding:24px;border-radius:18px}
+#daily .recap>.row{padding-bottom:18px;border-bottom:1px solid #e2e9e5}
+#daily .recap>.row select,#daily .recap>.row button{min-height:40px}
+#daily #trial{margin:22px 0 0}
+#daily .summary-heading{font-size:clamp(22px,4cqi,30px);line-height:1.2;letter-spacing:-.8px;margin:0}
+#daily .summary-heading span{color:#52695e;font-weight:500;font-size:.65em;letter-spacing:0}
+.meter{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.meter>b{color:#216346;font-size:16px}
+#daily progress{display:block;width:100%;height:10px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:#e4eee7;margin:15px 0 10px;accent-color:#21744f}
+progress::-webkit-progress-bar{background:#e4eee7}progress::-webkit-progress-value{background:#21744f;border-radius:9px}progress::-moz-progress-bar{background:#21744f}
+#daily .subline{font-size:14px;margin:6px 0 0}
+.facts{margin:18px 0 0;background:#f4f8f5;border-radius:12px;padding:0 16px;font-size:14px}
+.facts div{display:flex;align-items:baseline;gap:6px 18px;justify-content:space-between;padding:14px 0}
+.facts div+div{border-top:1px solid #dde8df}
+.facts dt{font-weight:650}.facts dd{margin:0;text-align:right;color:#355848}
+#daily .simple-table{width:100%;font-size:15px;margin:18px 0 4px;table-layout:auto;border-collapse:collapse}
+#daily .simple-table :is(td,th){padding:11px 4px;text-align:right;border-bottom:1px solid #dfe9e2;white-space:nowrap}
+#daily .simple-table tr>:first-child{text-align:left;white-space:normal}
+#daily .simple-table thead th{color:#52695e;font-weight:500;font-size:13px}
+#daily .simple-table tbody th{font-weight:600}
+#daily .simple-table tbody tr:last-child{background:#f1f7f2}
+#daily .simple-table tr>:first-child{padding-left:9px}#daily .simple-table tr>:last-child{padding-right:9px}
+#daily .map-slot .map-day{background:#163f32;color:white;padding:9px 16px}
+#daily .tools{margin-top:18px;border-top:1px solid #e1e8e4}
+#daily .tools>summary{padding:16px 0 0;color:#245a42;cursor:pointer;font-weight:620;font-size:15px}
+#daily .tools[open]>summary{margin-bottom:12px}
+#daily #updated{margin:11px 0 0;text-align:right}
+#daily .tools .below{margin:0;padding:0;border:0;border-top:1px solid #e1e8e4;border-radius:0}
+#daily .tools .fold:first-child{margin:0}
+@container(max-width:510px){
+ #daily .recap{padding:16px}#top h1{font-size:24px}
+ #daily .recap>.row{padding-bottom:12px}#daily #trial{margin-top:17px}
+ #daily .recap>.row h2{width:auto;font-size:18px}
+ .day-control{width:auto}.facts{padding:0 13px}.facts div{display:grid;gap:3px;padding:11px 0}.facts dd{text-align:left}
+ #daily .simple-table{font-size:13px}#daily .simple-table thead th{font-size:12px}
+ #daily .summary-heading{font-size:22px}.meter>b{font-size:14px}
+ #daily .summary-heading span{font-size:15px}
 }
 </style><div id="daily">
-<div id="top" class="row"><div><h1>Aravind’s route</h1><small>A-75699 · Ajman warehouse · UAE time</small></div><span class="pill">Preview only · Driver alerts off</span></div>
+<div id="top" class="row"><div><h1>Aravind’s route</h1><small>A-75699 · Ajman warehouse</small></div><span class="pill">Preview · Driver alerts off</span></div>
 <section class="recap" aria-label="Daily summary">
 <div class="row"><h2>Daily summary</h2><div class="day-control"><select id="service" aria-label="Trial date" disabled></select><button id="loadTrial" type="button">Refresh</button></div></div>
-<p id="updated" role="status">Reading saved results…</p>
-<div id="trial"></div></section>
+<div id="trial"></div>
+<details class="tools" id="tools"><summary>More details</summary><div id="breakdown"></div>
 <details class="below" id="week"><summary>Seven-day trial <small>20–26 Dec</small></summary><div id="totals"></div></details>
 <details class="below" id="planning"><summary>Plan assigned orders <small>Today or tomorrow</small></summary>
 <p id="stamp"></p><div class="controls"><label for="day">Warehouse orders due by</label>
@@ -173,6 +213,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
 <button type="button" class="primary" id="loadPast">View replay</button></div>
 <div id="pastDays"><small>Owner preview · Up to two Google Routes requests per eligible day on first use. Results expire 1 January.</small></div></section>
 </details>
+</details></section><p id="updated" role="status">Reading saved results…</p>
 </div>`;
   let active=null, releaseMap, releaseTrialMap;
   function cleanMap(){releaseMap?.();releaseMap=null}
@@ -547,7 +588,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
   for(const d of trialDays)service.add(new Option(briefDate(d),d));
   service.value=localTrialDay(Date.now());
   const fold=(title,meta,body)=>'<details class="fold"><summary>'+esc(title)+'<small>'+esc(meta)+'</small></summary>'+body+'</details>';
-  const card=(title,value,caption,note='')=>'<div><h3>'+esc(title)+'</h3><strong>'+esc(value)+'</strong><span>'+esc(caption)+'</span>'+(note?'<small>'+esc(note)+'</small>':'')+'</div>';
+
   const kmText=meters=>(meters/1000).toFixed(1)+' km';
   const durationText=m=>m>=60?Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m':m+' min';
   function comparison(p){
@@ -636,8 +677,8 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     const unavailable=!Array.isArray(saved.checks)||expired;
     const legacy=paired&&p.scope!=='delivery';
     const last=Number.isInteger(labels?.lastMinute)?hm(labels.lastMinute):'';
-    const finished=last&&count===p.planned;
-    const timing=last?(finished?'Last delivery at ':'Last matched stop at ')+last+' UAE':'';
+    const finished=count!=null&&count===p.planned;
+
     const previous=legacy?fold('Earlier round trip','Excluded from delivery totals',
       '<p>Includes the return to Ajman. Both estimates use the '+briefDate(p.replay)+' traffic forecast.</p><p>Aravind’s sequence · '+durationText(p.actualMinutes)+' · '+kmText(p.actualMeters)+'<br>Morning sequence · '+durationText(p.plannedMinutes)+' · '+kmText(p.plannedMeters)+'</p>'):'';
     const scored=paired&&!legacy;
@@ -647,55 +688,62 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     const waiting=now<at+86400000+900000?'pending':now<at+86400000+7*3600000?'awaiting import':'missing';
     const forecast=Number.isFinite(p.forecast)&&morningDelivery?durationText(p.forecast):null;
     const hasPlan=Number.isFinite(p.forecast)||paired;
-    const progress=count!=null?count+' of '+p.planned+' planned stops confirmed':'Confirmations unavailable';
-    const traffic=unavailable?(expired?'Expired':'Unavailable'):runs.length?flags.length+' flagged':items.length?'No results':prior.length?'—':'No checks';
-    const first=labels?.confirmed?.[0];
-    const firstNote=first?'First drop · planned stop '+first:'';
-    const board='<div class="score">'+
-      card('Aravind’s route',scored?durationText(p.actualMinutes):count!=null?count+' of '+p.planned:'—',
-        scored?kmText(p.actualMeters)+' · estimated drive':count!=null?'Planned stops confirmed':hasPlan?progress:status,scored?progress:timing||firstNote)+
-      card('Google’s morning plan',scored?durationText(p.plannedMinutes):forecast||'—',
-        scored?kmText(p.plannedMeters)+' · estimated drive':forecast?kmText(p.forecastMeters)+' · forecast drive':hasPlan?'Earlier round-trip plan':'10 AM UAE',
-        scored?(forecast?'10 AM forecast · '+forecast:'Rescored to last delivery'):
-          forecast?p.planned+' stops · finish near '+hm(p.forecastFinish):hasPlan?'Delivery-only forecast unavailable':'')+
-      card('Dynamic rerouting',traffic,unavailable?'Traffic history':runs.length?runs.length+' checks · 10 min threshold':prior.length?'Earlier checks below':hasPlan?'After eligible deliveries':'No suggestions',
-        best?'Up to '+best.report.saved+' min at '+hm(best.minute):runs.length?'None over 10 min':'')+'</div>';
-    let headline='',explain='';
-    if(legacy){
-      headline=timing||progress;
-      explain='The original estimates included the warehouse return and are shown separately. The map ends at the last matched delivery.';
-    }else if(scored){
-      headline=comparison(p);
-      explain='Both drive estimates use the same '+p.matched+' stops through each sequence’s last delivery'+' and the '+briefDate(p.replay)+' traffic forecast.';
-    }else if(!hasPlan||late||r?.state==='failed'||r?.state==='skipped'){
-      headline=status==='Scheduled'?'The morning plan is scheduled for '+briefDate(d)+' at 10 AM.':status;
-      explain=late||r?.state==='failed'?'No complete route comparison is available.':r?.state==='skipped'?'There are too few or too many eligible stops for a comparison.':'The trial runs from 20 to 26 December.';
+    const fact=(key,value)=>'<div><dt>'+esc(key)+'</dt><dd>'+esc(value)+'</dd></div>';
+    const detail=v=>'<p class="subline">'+esc(v)+'</p>';
+    const title=v=>'<h2 class="summary-heading">'+esc(v)+'</h2>';
+    const latest=runs[0];
+    const traffic=unavailable?'Unavailable':!latest?'Waiting for a traffic check':
+      latest.report.flag?'Possible '+latest.report.saved+' min saving at '+hm(latest.minute):
+      'No reroute suggested at '+hm(latest.minute);
+    const lastDelivery=last?'Last delivery at '+last+' UAE':'';
+    const eta='After 10:15 AM on '+review;
+    const waitingFor=expired?'GPS history expired':gps?'GPS received':!Array.isArray(saved.gpsDays)?'GPS status unavailable':
+      waiting==='missing'?'GPS report missing':waiting==='pending'?eta:'Waiting for Falcon';
+    const progress=Number.isInteger(count)&&count>=0&&p.planned>0&&count<=p.planned;
+    let board='',rows='';
+    if(scored){
+      const delta=p.actualMinutes-p.plannedMinutes;
+      const result=delta===0?'Both routes have the same estimated time':
+        (delta>0?'Google’s route':'Aravind’s route')+' was an estimated '+durationText(Math.abs(delta))+' faster';
+      const resultRow=(name,time,meters)=>'<tr><th scope="row">'+esc(name)+'</th><td>'+durationText(time)+'</td><td>'+kmText(meters)+'</td></tr>';
+      board=title(result)+detail(p.matched+' deliveries · Google estimates for both sequences, ending at the last customer.')+
+        '<table class="simple-table"><thead><tr><th scope="col">Stop order</th><th scope="col">Drive time</th><th scope="col">Distance</th></tr></thead><tbody>'+
+        resultRow('Aravind',p.actualMinutes,p.actualMeters)+resultRow('Google',p.plannedMinutes,p.plannedMeters)+'</tbody></table>';
+      if(lastDelivery)board+=detail(lastDelivery);
+      if(!gps)rows+=fact('Falcon GPS',waitingFor);
+      if(best)rows+=fact('Best reroute estimate',best.report.saved+' min at '+hm(best.minute));
+    }else if(legacy){
+      board=title('Earlier round trip')+detail('This plan included the return to Ajman. It’s excluded from the delivery comparison.');
+    }else if(!hasPlan||r?.state==='failed'||r?.state==='skipped'||late){
+      board=title(status==='Scheduled'?'Scheduled for '+briefDate(d):status)+detail(status==='Scheduled'?'Google’s route is planned for 10 AM UAE.':r?.state==='skipped'?'A comparison needs 2–25 eligible stops.':'A complete delivery comparison is unavailable.');
     }else{
-      headline=count===p.planned?'All planned stops confirmed.':'The morning plan is ready.';
-      explain='Drive-time review through the last delivery on '+review+' at 10 AM UAE.';
+      if(progress){
+        const left=p.planned-count;
+        board='<div class="meter"><h2 class="summary-heading">'+esc(count)+' of '+esc(p.planned)+' delivered</h2><b>'+
+          (left?left+' left':'Complete')+'</b></div><progress aria-label="Planned deliveries completed" max="'+p.planned+'" value="'+count+'"></progress>'+
+          (lastDelivery?detail(lastDelivery):detail('Planned deliveries from Ajman'));
+      }else board=title('Delivery progress unavailable');
+      if(forecast)rows+=fact('10 AM forecast',forecast+' driving · '+kmText(p.forecastMeters));
+      if(!finished&&(count||latest))rows+=fact('Traffic',traffic);
+      if(finished&&best)rows+=fact('Best reroute estimate',best.report.saved+' min at '+hm(best.minute));
+      rows+=fact('GPS comparison',waitingFor);
     }
-    if(best){
-      const same=matchSuggestion(best.report,labels?.confirmed,p.planned);
-      const allMatch=flags.length>1&&flags.every(x=>matchSuggestion(x.report,labels?.confirmed,p.planned)===true);
-      const outcome=allMatch?'Aravind’s stop order matched all '+flags.length+' flagged checks.':same===true?'Aravind’s remaining stops matched the '+hm(best.minute)+' suggestion.':same===false?'Aravind’s remaining stops differed from the '+hm(best.minute)+' suggestion.':'The largest suggestion came at '+hm(best.minute)+'.';
-      if(!paired&&r?.state==='ready'&&!late)headline=outcome;
-      else explain+=' '+outcome;
-      explain+=(same===true?' The '+best.report.saved+' min estimate was against the remaining morning plan. It doesn’t measure time lost.':' The '+best.report.saved+' min estimate compares with the remaining morning plan. Actual savings are unknown.');
-    }
-    const falcon=[scored?timing:'',expired?'Falcon data expired on 1 Jan.':'Falcon GPS '+(gps?'saved':Array.isArray(saved.gpsDays)?waiting:'unavailable')+
-      (!gps&&waiting==='pending'?' · Check after 10:15 AM on '+review:'')].filter(Boolean).join(' · ');
+    if(rows)board+='<dl class="facts">'+rows+'</dl>';
+    const context=(scored?detail('Both estimates use the '+briefDate(p.replay)+' traffic forecast. Falcon records the roads actually driven.'):
+      hasPlan&&!forecast&&!legacy?detail('The morning plan included the drive back to Ajman. Its totals are excluded.'):'')+
+      (best?detail('The largest estimated saving was '+best.report.saved+' min at '+hm(best.minute)+'. Suggestions overlap and are never added together.'):'');
     const map=paired?'<div class="map-slot"><button type="button" class="map-day" data-day="'+d+'">Show street map</button> <small>One Google map load</small><div class="trial-geo"></div></div>':'';
     const stats=p.planned!=null?'<small>'+esc(p.planned)+' eligible of '+esc(p.assigned)+' assigned · '+esc(p.estimated)+' estimated pins'+(p.matched!=null?' · '+esc(p.missed)+' unconfirmed · '+esc(p.extra)+' other deliveries':'')+' · '+esc(p.calls||0)+' Google Routes requests</small>':'';
     const orders=dayOrders(labels)||(paired?'<p>Confirmed order by matched stop number</p>'+orderLine(null,p.order):'');
     const note=paired?'<p><small>'+esc(p.span)+' min between first and last matched confirmations, including stops. Google estimates exclude handoffs.</small></p>':'';
-    out.innerHTML=board+'<div class="readout"><b>'+esc(headline)+'</b><small>'+esc(explain)+'</small></div>'+
-      (r?'<p class="falcon-note">'+esc(falcon)+'</p>':'')+map+
+    out.innerHTML=board+map;
+    $('breakdown').innerHTML=context+
       '<div class="more">'+(orders||stats?fold(labels?'Shopify orders':'Stop details',count!=null?count+' confirmed':'',orders+stats+note):'')+
       (!unavailable&&d>='2026-12-21'&&hasPlan&&!legacy?roadLog(drives,labels,gps,review,waiting,d):'')+
       (items.length?fold('Traffic checks',flags.length+' flagged · '+runs.length+' compared',trafficLog(items,labels,p.planned)):'')+previous+priorLog+'</div>';
     const button=out.querySelector('.map-day');
     if(button)button.onclick=()=>openTrialMap(button,labels,drives);
-    const pastToggle=out.querySelector('.priorFilter');
+    const pastToggle=$('breakdown').querySelector('.priorFilter');
     if(pastToggle)pastToggle.onchange=()=>pastToggle.closest('.silent').classList.toggle('only-flags',pastToggle.checked);
     const toggle=$('flagsOnly');
     if(toggle)toggle.onchange=()=>toggle.closest('.silent').classList.toggle('only-flags',toggle.checked);
@@ -723,12 +771,13 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
     for(const b of $('totals').querySelectorAll('button[data-day]'))b.onclick=()=>{
       service.value=b.dataset.day;
       service.onchange();
-      $('week').open=false;
+      $('week').open=false;$('tools').open=false;
       service.focus({preventScroll:true});
       shadow.querySelector('.recap').scrollIntoView({block:'start'});
     };
   }
   service.onchange=()=>{
+    $('tools').open=false;
     followToday=service.value===localTrialDay(Date.parse(saved.asOf));
     renderDay();
   };
@@ -754,7 +803,7 @@ td,th{padding:10px 3px;font-size:12px}td small{font-size:11px}.pick{font-size:12
       refreshTrial.textContent='Refresh';
     }catch{
       releaseTrialMap?.();saved=null;
-      out.replaceChildren();$('totals').replaceChildren();
+      out.replaceChildren();$('breakdown').replaceChildren();$('totals').replaceChildren();
       $('updated').textContent='Saved results unavailable. Please retry.';
       refreshTrial.textContent='Retry';
     }finally{refreshTrial.disabled=false;service.disabled=!saved}
