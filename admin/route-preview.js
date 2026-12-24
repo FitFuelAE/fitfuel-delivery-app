@@ -661,6 +661,23 @@ progress::-webkit-progress-bar{background:#e4eee7}progress::-webkit-progress-val
       entries.map(x=>'<div class="road-item"><b>'+esc(roadTitle(x,labels))+'</b><small>'+esc(roadResult(x,labels,status))+'</small></div>').join('')+
       '<p><small>'+esc(tip)+'</small></p>');
   }
+  function dailyMileage(d,now,at,review){
+    if(now>=historyEnd||d>dubaiDay(now))return '';
+    const readings=Array.isArray(saved.mileage)?saved.mileage.filter(x=>x?.service_day===d):null;
+    const meters=readings?.[0]?.meters;
+    let value;
+    if(!readings)value='Unavailable';
+    else if(!readings.length){
+      // Dubai time, next morning at 10:15 through the last import retry.
+      const due=at+86400000+15*60000;
+      value=now<due?'Due after 10:15 AM on '+review:
+        now<due+7*3600000?'Awaiting import':'Report missing';
+    }else if(readings.length===1&&Number.isInteger(meters)&&meters>=0&&meters<=1500000){
+      value=(meters/1000).toFixed(2)+' km';
+    }else value='Reading unavailable';
+    return '<div class="daily-mileage"><dl class="facts"><div><dt>Falcon daily mileage</dt><dd><strong>'+
+      esc(value)+'</strong></dd></div></dl><small>Falcon’s daily summary may include driving after the last delivery. It’s excluded from the route comparison.</small></div>';
+  }
   function renderDay(){
     if(!saved)return;
     releaseTrialMap?.();
@@ -737,7 +754,7 @@ progress::-webkit-progress-bar{background:#e4eee7}progress::-webkit-progress-val
     const orders=dayOrders(labels)||(paired?'<p>Confirmed order by matched stop number</p>'+orderLine(null,p.order):'');
     const note=paired?'<p><small>'+esc(p.span)+' min between first and last matched confirmations, including stops. Google estimates exclude handoffs.</small></p>':'';
     out.innerHTML=board+map;
-    $('breakdown').innerHTML=context+
+    $('breakdown').innerHTML=dailyMileage(d,now,at,review)+context+
       '<div class="more">'+(orders||stats?fold(labels?'Shopify orders':'Stop details',count!=null?count+' confirmed':'',orders+stats+note):'')+
       (!unavailable&&d>='2026-12-21'&&hasPlan&&!legacy?roadLog(drives,labels,gps,review,waiting,d):'')+
       (items.length?fold('Traffic checks',flags.length+' flagged · '+runs.length+' compared',trafficLog(items,labels,p.planned)):'')+previous+priorLog+'</div>';
